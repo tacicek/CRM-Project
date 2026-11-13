@@ -10,6 +10,7 @@ import {
   isReadinessLocale,
   summariseReadiness,
 } from "../_shared/offerSendReadiness.ts";
+import { normalizeServiceTypeForAgb } from "../_shared/agbServiceType.ts";
 import { evaluateAcceptanceWindow, heuteIso } from "../_shared/offerAcceptanceWindow.ts";
 import { earliestTermin, resolveOfferTermin, terminItemsFromRows } from "../_shared/offerTermin.ts";
 import { resolveLocalizedRowField } from "../_shared/localizedRow.ts";
@@ -507,65 +508,35 @@ const handler = async (req: Request): Promise<Response> => {
       }
     }
 
-    // Helper function to normalize service type for AGB lookup.
-    // Returns an array so we can search for both the exact type and its base category.
-    // raeumung and entsorgung are intentionally separate — NOT merged.
-    const normalizeServiceTypeForAgb = (serviceType: string): string[] => {
-      const baseServiceTypes: string[] = [serviceType];
-
-      const serviceTypeMap: Record<string, string> = {
-        'umzug_privat': 'umzug',
-        'umzug_firma': 'umzug',
-        'umzug_buero': 'umzug',
-        'umzug_international': 'umzug',
-        'privatumzug': 'umzug',
-        'firmenumzug': 'umzug',
-        'endreinigung': 'reinigung',
-        'grundreinigung': 'reinigung',
-        'umzugsreinigung': 'reinigung',
-        'reinigung_umzug': 'reinigung',
-        'reinigung_bau': 'reinigung',
-        'reinigung_buero': 'reinigung',
-        'raeumung_wohnung': 'raeumung',
-        'raeumung_keller': 'raeumung',
-        'raeumung_haus': 'raeumung',
-        'entrümpelung': 'raeumung',
-        'entsorgung_moebel': 'entsorgung',
-        'entsorgung_sperrgut': 'entsorgung',
-        'moebel_transport': 'transport',
-        'usm_transport': 'transport',
-        'wasserbett_transport': 'transport',
-      };
-
-      if (serviceTypeMap[serviceType]) {
-        baseServiceTypes.push(serviceTypeMap[serviceType]);
-      }
-
-      return baseServiceTypes;
-    };
-
-    // Fetch AGB sections for this service type
+    // Fetch AGB sections for this service type — mit DERSELBEN Normalisierung,
+    // nach der der Browser die angehängte AGB-PDF baut (`_shared/agbServiceType.ts`).
+    // Bis 2026-11 stand hier eine eigene `.in`-Fassung, die andere Abschnitte fand.
     let agbSections: AgbSection[] = [];
+    let agbServiceType: string | null = null;
     if (offer.company?.id && offer.lead?.service_type) {
-      const serviceTypes = normalizeServiceTypeForAgb(offer.lead.service_type);
-      logStep("Looking for AGB sections", { originalType: offer.lead.service_type, searchTypes: serviceTypes });
-      
-      const { data: agbData } = await supabase
+      agbServiceType = normalizeServiceTypeForAgb(offer.lead.service_type);
+      logStep("Looking for AGB sections", { originalType: offer.lead.service_type, agbServiceType });
+
+      const { data: agbData, error: agbError } = await supabase
         .from("agb_sections")
         // `translations` gehoert dazu: ohne sie kann die Sendebereitschaft unten
         // nicht unterscheiden, ob eine franzoesische Offerte franzoesische AGB
         // bekommt oder deutsche.
         .select("id, title, content, display_order, translations")
         .eq("company_id", offer.company.id)
-        .in("service_type", serviceTypes)
+        .eq("service_type", agbServiceType)
         .eq("is_active", true)
         .order("display_order", { ascending: true });
 
+      // Ein Lesefehler ist KEIN „keine AGB": sonst fiele die Prüfung unten leer
+      // aus und eine fr-Offerte ginge mit deutschem AGB-Anhang hinaus.
+      if (agbError) throw agbError;
+
       if (agbData && agbData.length > 0) {
         agbSections = agbData;
-        logStep("AGB sections loaded", { count: agbSections.length, serviceTypes });
+        logStep("AGB sections loaded", { count: agbSections.length, agbServiceType });
       } else {
-        logStep("No AGB sections found for service types", { searchTypes: serviceTypes });
+        logStep("No AGB sections found for service type", { agbServiceType });
       }
     }
 
@@ -650,6 +621,7 @@ const handler = async (req: Request): Promise<Response> => {
           ((offer as Record<string, unknown>).payment_terms as string | null) !== null &&
           ((offer as Record<string, unknown>).payment_terms as string | null) !== "",
         companyId: offer.company?.id ?? null,
+        agbServiceType,
         agbSections: agbSections as unknown as Array<Record<string, unknown>>,
         // Die Sprache, in der der Aufrufer die Anhänge GERENDERT hat. Sie kommt
         // aus dem Body, nicht aus der Zeile — sonst verglichen wir einen Wert

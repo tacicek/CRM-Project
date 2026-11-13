@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { normalizeServiceTypeForAgb } from "@/lib/normalizeServiceType";
+import { normalizeServiceTypeForAgb } from "../agbServiceType";
 
 describe("normalizeServiceTypeForAgb", () => {
   it("maps the reinigung lead-form variants to the reinigung template key", () => {

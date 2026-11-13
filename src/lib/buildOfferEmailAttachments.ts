@@ -3,7 +3,7 @@ import { generateOfferPdfBase64 } from "@/lib/generateOfferPdf";
 import { generateAgbPdfBase64 } from "@/lib/generateAgbPdf";
 import { getChecklistPdfBase64 } from "@/lib/generateChecklistPdf";
 import { resolveDocumentLocale } from "@/i18n/documentLocale";
-import { normalizeServiceTypeForAgb } from "@/lib/normalizeServiceType";
+import { normalizeServiceTypeForAgb } from "../../supabase/functions/_shared/agbServiceType.ts";
 import { OFFER_ITEMS_PDF_SELECT } from "@/lib/offerItemsPdfSelect";
 import { parseTimeEstimate } from "@/lib/offerTimeEstimate";
 import { validateSurcharges } from "@/lib/offerSurcharges";

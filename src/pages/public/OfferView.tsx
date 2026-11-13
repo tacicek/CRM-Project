@@ -29,7 +29,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useParams } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { downloadChecklistPdf } from "@/lib/generateChecklistPdf";
-import { normalizeServiceTypeForAgb } from "@/lib/normalizeServiceType";
+import { normalizeServiceTypeForAgb } from "../../../supabase/functions/_shared/agbServiceType.ts";
 import { parseSurcharges, sumSurchargeAmounts, validateSurcharges } from "@/lib/offerSurcharges";
 import { parseTimeEstimate } from "@/lib/offerTimeEstimate";
 import {

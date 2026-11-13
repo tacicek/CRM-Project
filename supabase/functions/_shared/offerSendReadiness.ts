@@ -75,6 +75,15 @@ export interface ReadinessFinding {
   messageKey: string;
   /** Wohin die Oberflaeche springen soll, wenn sie es kann. */
   focus: string | null;
+  /**
+   * Woran der Bediener die Zeile erkennt — bei AGB der Abschnittstitel der
+   * Firma. Ohne ihn stand fünfmal „AGB · Titel" untereinander, und niemand
+   * wusste, welcher Abschnitt gemeint war. Firmenvorlage, kein Kundentext; geht
+   * trotzdem nicht ins Protokoll (`summariseReadiness`).
+   */
+  label: string | null;
+  /** Der Bereich innerhalb der Entität — bei AGB die Leistungsart (`entsorgung`). */
+  scope: string | null;
 }
 
 /** Ein kundengerichteter Inhalt und wie er in der angeforderten Sprache aufgeloest wurde. */
@@ -91,6 +100,8 @@ export interface ContentSlot {
   value: string | null;
   source: SlotSource;
   focus?: string | null;
+  label?: string | null;
+  scope?: string | null;
 }
 
 /** Ein Glied der Kette, das seine eigene Sprache traegt. */
@@ -122,7 +133,7 @@ export interface ReadinessResult {
 
 const befund = (
   code: ReadinessCode,
-  slot: Pick<ContentSlot, "entity" | "entityId" | "field" | "focus">,
+  slot: Pick<ContentSlot, "entity" | "entityId" | "field" | "focus" | "label" | "scope">,
   requestedLocale: string,
   fallbackLocale: string | null,
 ): ReadinessFinding => ({
@@ -134,6 +145,8 @@ const befund = (
   fallbackLocale,
   messageKey: `offer.send.blocked.${code}`,
   focus: slot.focus ?? null,
+  label: slot.label ?? null,
+  scope: slot.scope ?? null,
 });
 
 const leer = (v: string | null | undefined): boolean => (v ?? "").trim() === "";
@@ -257,6 +270,8 @@ export interface OfferSendReadinessRohdaten {
   paymentTerms: string | null;
   paymentTermsFromOfferRow: boolean;
   companyId: string | null;
+  /** Die Leistungsart, unter der `agbSections` geladen wurden (`normalizeServiceTypeForAgb`). */
+  agbServiceType: string | null;
   agbSections: ReadonlyArray<{ id?: string | null; translations?: unknown } & Record<string, unknown>>;
   /**
    * Die Sprache, in der der Aufrufer die Anhänge GERENDERT hat.
@@ -303,6 +318,11 @@ export const buildOfferSendReadiness = (
     }
 
     for (const abschnitt of roh.agbSections) {
+      // Der deutsche Basistitel: so heisst der Abschnitt im AGB-Editor, wo der
+      // Bediener die Übersetzung nachträgt.
+      const basisTitel = typeof abschnitt.title === "string" && abschnitt.title.trim() !== ""
+        ? abschnitt.title
+        : null;
       for (const feld of ["title", "content"]) {
         const aufgeloest = resolve(abschnitt, feld, locale);
         slots.push({
@@ -313,6 +333,8 @@ export const buildOfferSendReadiness = (
           value: aufgeloest.value,
           source: aufgeloest.source,
           focus: "einstellungen#agb",
+          label: basisTitel,
+          scope: roh.agbServiceType,
         });
       }
     }

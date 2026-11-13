@@ -59,7 +59,7 @@ import { OfferteDatumsfelder } from "@/components/offerte/OfferteDatumsfelder";
 import { earliestTermin } from "../../../supabase/functions/_shared/offerTermin.ts";
 import { useCompanyContext } from "@/hooks/useCompanyContext";
 import { zeileGehoertZumMandanten } from "@/lib/aktiverMandant";
-import { normalizeServiceTypeForAgb } from "@/lib/normalizeServiceType";
+import { normalizeServiceTypeForAgb } from "../../../supabase/functions/_shared/agbServiceType.ts";
 import { normalizeToCatalogBase, groupItemsByService } from "@/lib/offerServiceType";
 import { formatFloorLabel } from "@/lib/floorUtils";
 import { DEFAULT_LOCALE, LOCALES, LOCALE_NAMES, toLocale, type Locale } from "@/i18n/locale";
@@ -74,7 +74,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { sendOffer } from "@/lib/sendOffer";
-import { blockerListe } from "@/lib/offerSendBlockerText";
+import { useOfferSendBlockedToast } from "@/hooks/useOfferSendBlockedToast";
+import { OfferSendReadinessHinweis } from "@/components/offerte/OfferSendReadinessHinweis";
 import { DragDropContext, Droppable, DropResult } from "@hello-pangea/dnd";
 import { OfferteItemRow, type OfferItem, type ItemTimeEstimate } from "@/components/offerte/OfferteItemRow";
 import { ServiceMetaFields } from "@/components/offerte/ServiceMetaFields";
@@ -289,6 +290,7 @@ const FirmaOfferteErstellen = () => {
   const { companyId: activeCompanyId } = useCompanyContext();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const zeigeSendeBlocker = useOfferSendBlockedToast();
   const [searchParams] = useSearchParams();
   const leadId = searchParams.get("lead");
   // Dashboard locale — the OPERATOR's chrome only. Everything the customer reads (offer
@@ -1483,21 +1485,17 @@ const FirmaOfferteErstellen = () => {
           // Fehlende Uebersetzungen sind kein "Versand fehlgeschlagen" — sie sind
           // eine Aufgabe mit Adresse. Deshalb die Blockerliste statt der
           // Sammelmeldung.
-          toast(
-            result.blockers?.length
-              ? {
-                  title: t("offer.send.blocked.title"),
-                  description: blockerListe(result.blockers, t),
-                  variant: "destructive" as const,
-                }
-              : {
-                  title: t("offer.create.toast.sendFailed.title"),
-                  description: t("offer.create.toast.sendFailed.description", {
-                    error: result.error ?? t("offer.create.toast.sendFailed.genericError"),
-                  }),
-                  variant: "destructive" as const,
-                },
-          );
+          if (result.blockers?.length) {
+            zeigeSendeBlocker(result.blockers);
+          } else {
+            toast({
+              title: t("offer.create.toast.sendFailed.title"),
+              description: t("offer.create.toast.sendFailed.description", {
+                error: result.error ?? t("offer.create.toast.sendFailed.genericError"),
+              }),
+              variant: "destructive",
+            });
+          }
           navigate("/firma/offerten");
           return;
         }
@@ -1957,6 +1955,14 @@ const FirmaOfferteErstellen = () => {
                     <p className="text-xs text-muted-foreground">
                       {t("offer.form.customerLanguage.hint")}
                     </p>
+                    {company && (
+                      <OfferSendReadinessHinweis
+                        companyId={company.id}
+                        locale={offerLocale}
+                        paymentTerms={paymentTerms}
+                        leadServiceType={lead?.service_type ?? null}
+                      />
+                    )}
                   </div>
 
                   <div className="space-y-1.5 sm:space-y-2">

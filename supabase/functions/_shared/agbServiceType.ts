@@ -1,10 +1,25 @@
 /**
- * Normalizes service type for AGB lookup.
- * Maps specific sub-types to their base category so AGB stored
- * under the base key are found regardless of the lead's exact variant.
+ * Unter welchem `agb_sections.service_type` stehen die AGB einer Anfrage?
  *
- * IMPORTANT: raeumung and entsorgung are separate service types with
- * independent AGB sections — they must NOT be merged.
+ * EIN VERTRAG, ZWEI LAUFZEITEN
+ *
+ * Wie `offerSendReadiness.ts`: die Edge Function `send-offer` importiert diese
+ * Datei mit `../_shared/agbServiceType.ts`, das Frontend mit einem relativen
+ * Pfad. Keine Abhängigkeiten.
+ *
+ * Bis 2026-11 gab es zwei Fassungen (Ledger E-04): das Frontend suchte mit
+ * `.eq` EINEN normalisierten Typ, `send-offer` mit `.in` eine Liste aus exaktem
+ * Typ und Basis — und bildete `usm_transport`/`wasserbett_transport` noch auf
+ * `transport` ab, `reinigung_end`/`reinigung_grund` gar nicht. Der Browser baut
+ * aber die angehängte AGB-PDF; der Server prüfte also andere Abschnitte als die,
+ * die hinausgingen. Eine fr-Offerte für `usm_transport` lief durch die
+ * Browser-Prüfung und scheiterte am Server, eine für `reinigung_end` prüfte der
+ * Server gar nicht.
+ *
+ * Massgeblich ist die Fassung, nach der die Anhänge gebaut werden — diese hier.
+ *
+ * WICHTIG: raeumung und entsorgung sind getrennte Leistungsarten mit eigenen
+ * AGB — sie werden NICHT zusammengelegt.
  */
 export const normalizeServiceTypeForAgb = (serviceType: string): string => {
   const mappings: Record<string, string> = {
@@ -38,8 +53,8 @@ export const normalizeServiceTypeForAgb = (serviceType: string): string => {
 
     // NOTE: usm_transport, wasserbett_transport, klaviertransport, moebellift and malerarbeit
     // are themselves template keys (see SERVICE_TYPES in constants/service-catalog.ts). They must
-    // NOT be collapsed to a 'transport' base — no such template key exists, so the collapse made
-    // their AGB/checklist templates unfindable. Left unmapped, they fall through to themselves.
+    // NOT be collapsed to a 'transport' base — the collapse made their AGB/checklist templates
+    // unfindable. Left unmapped, they fall through to themselves.
   };
 
   return mappings[serviceType.toLowerCase()] || serviceType;

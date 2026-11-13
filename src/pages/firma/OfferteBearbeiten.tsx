@@ -64,7 +64,8 @@ import { DragDropContext, Droppable, Draggable, DropResult } from "@hello-pangea
 import SpellCheckModal from "@/components/offerte/SpellCheckModal";
 import { runSpellCheck, type SpellCheckFields } from "@/lib/spellCheckService";
 import { sendOffer } from "@/lib/sendOffer";
-import { blockerListe } from "@/lib/offerSendBlockerText";
+import { useOfferSendBlockedToast } from "@/hooks/useOfferSendBlockedToast";
+import { OfferSendReadinessHinweis } from "@/components/offerte/OfferSendReadinessHinweis";
 
 interface Company {
   id: string;
@@ -152,6 +153,7 @@ const FirmaOfferteBearbeiten = () => {
   const { companyId: activeCompanyId } = useCompanyContext();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const zeigeSendeBlocker = useOfferSendBlockedToast();
   const { offerId } = useParams<{ offerId: string }>();
   // Dashboard locale — the OPERATOR's chrome only. Everything the customer reads (payment
   // terms, item descriptions, PDF, e-mail) resolves `offerLanguage` instead, see below.
@@ -946,11 +948,7 @@ const FirmaOfferteBearbeiten = () => {
             description: t("offer.edit.toast.sent.description"),
           });
         } else if (result.blockers?.length) {
-          toast({
-            title: t("offer.send.blocked.title"),
-            description: blockerListe(result.blockers, t),
-            variant: "destructive",
-          });
+          zeigeSendeBlocker(result.blockers);
         } else {
           toast({
             title: t("offer.create.toast.saved.title"),
@@ -1125,6 +1123,14 @@ const FirmaOfferteBearbeiten = () => {
                     <p className="text-xs text-muted-foreground">
                       {t("offer.form.customerLanguage.hint")}
                     </p>
+                    {company && offerId && (
+                      <OfferSendReadinessHinweis
+                        companyId={company.id}
+                        locale={offerLanguage}
+                        paymentTerms={paymentTerms}
+                        offerId={offerId}
+                      />
+                    )}
                   </div>
                 </CardContent>
               </Card>

@@ -45,9 +45,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { KundeLink } from "@/components/firma/KundeLink";
 import { fetchCompanyById } from "@/lib/fetchCompanyById";
 import { useCompanyContext } from "@/hooks/useCompanyContext";
-import { normalizeServiceTypeForAgb } from "@/lib/normalizeServiceType";
+import { normalizeServiceTypeForAgb } from "../../../supabase/functions/_shared/agbServiceType.ts";
 import { sendOffer } from "@/lib/sendOffer";
-import { blockerListe } from "@/lib/offerSendBlockerText";
+import { useOfferSendBlockedToast } from "@/hooks/useOfferSendBlockedToast";
 import { parseSurcharges, sumSurchargeAmounts, validateSurcharges } from "@/lib/offerSurcharges";
 import { parseTimeEstimate } from "@/lib/offerTimeEstimate";
 import { parseOfferAgbSections } from "@/lib/offerAgbSections";
@@ -267,6 +267,7 @@ const FirmaOfferteDetail = () => {
   const { companyId: activeCompanyId } = useCompanyContext();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const zeigeSendeBlocker = useOfferSendBlockedToast();
   const { id } = useParams<{ id: string }>();
   // Dashboard locale — this page is the OPERATOR's view of the offer. The customer's
   // language (offer.language / company.default_language) is threaded separately into the
@@ -738,15 +739,15 @@ const FirmaOfferteDetail = () => {
       const result = await sendOffer({ offerId: offer.id, companyId: company.id, forceResend: true });
 
       if (!result.success) {
-        toast({
-          title: result.blockers?.length
-            ? t("offer.send.blocked.title")
-            : t("offer.list.toast.sendFailed.title"),
-          description: result.blockers?.length
-            ? blockerListe(result.blockers, t)
-            : (result.error ?? t("offer.list.toast.sendFailed.description")),
-          variant: "destructive",
-        });
+        if (result.blockers?.length) {
+          zeigeSendeBlocker(result.blockers);
+        } else {
+          toast({
+            title: t("offer.list.toast.sendFailed.title"),
+            description: result.error ?? t("offer.list.toast.sendFailed.description"),
+            variant: "destructive",
+          });
+        }
         return;
       }
 

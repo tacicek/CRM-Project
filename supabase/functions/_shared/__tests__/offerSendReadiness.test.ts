@@ -87,6 +87,8 @@ describe("Eine französische Offerte mit einer fehlenden Übersetzung", () => {
         fallbackLocale: "de",
         messageKey: "offer.send.blocked.GERMAN_FALLBACK",
         focus: null,
+        label: null,
+        scope: null,
       },
     ]);
   });

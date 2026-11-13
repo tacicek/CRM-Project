@@ -1171,5 +1171,29 @@ export const offer = {
     "{field}: Pflichtangabe fehlt — in keiner Sprache vorhanden.",
   "offer.send.blocked.LOCALE_MISMATCH":
     "{field}: trägt eine andere Sprache als das Dokument. PDF, E-Mail und die öffentliche Ansicht müssen dieselbe Sprache haben.",
+  "offer.send.blocked.GERMAN_FALLBACK.paymentTerms":
+    "Zahlungskondition: Die Offerte hat keine eigene, und die Firmenvorgabe gibt es nur auf Deutsch. Bitte die Zahlungskondition in der Offerte auf {locale} eintragen.",
+  "offer.send.blocked.where.agbSection": "AGB {service} · «{section}» ({fields})",
+  "offer.send.blocked.field.title": "Titel",
+  "offer.send.blocked.field.content": "Inhalt",
+  "offer.send.blocked.field.paymentTerms": "Zahlungskondition",
+  "offer.send.blocked.field.language": "Kundensprache",
+  "offer.send.blocked.field.attachmentLocale": "Sprache der Anhänge",
+  "offer.send.blocked.field.description": "Beschreibung",
+  "offer.send.blocked.entity.offer": "Offerte",
+  "offer.send.blocked.entity.offerItem": "Position",
+  "offer.send.blocked.entity.company": "Firmeneinstellungen",
+  "offer.send.blocked.entity.agbSection": "AGB",
+  "offer.send.blocked.entity.checklist": "Checkliste",
+  "offer.send.blocked.entity.leistungsuebersicht": "Leistungsübersicht",
+  "offer.send.blocked.entity.email": "E-Mail",
+  "offer.send.blocked.entity.pdf": "PDF",
+  "offer.send.blocked.entity.publicView": "Öffentliche Ansicht",
+  "offer.send.blocked.entity.attachment": "Anhang",
+  "offer.send.blocked.action.openAgb": "Zu den AGB",
+  "offer.send.readiness.title": "Für {locale} fehlt noch etwas — so kann die Offerte nicht gesendet werden",
+  "offer.send.readiness.hint":
+    "Speichern geht. Senden erst, wenn die Übersetzungen hinterlegt sind — sonst bekäme der Kunde deutschen Text.",
+  "offer.send.readiness.checkFailed": "Die Sendebereitschaft für {locale} konnte nicht geprüft werden. Beim Senden wird sie erneut geprüft.",
 
 } as const;

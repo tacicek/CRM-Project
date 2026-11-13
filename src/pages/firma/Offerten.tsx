@@ -51,7 +51,7 @@ import { PaginationBar, PAGE_SIZE_OPTIONS, type PageSizeOption } from "@/compone
 import { LOCALES, LOCALE_NAMES, toLocale, type Locale } from "@/i18n/locale";
 import { formatCurrency, formatDate } from "@/i18n/format";
 import { sendOffer } from "@/lib/sendOffer";
-import { blockerListe } from "@/lib/offerSendBlockerText";
+import { useOfferSendBlockedToast } from "@/hooks/useOfferSendBlockedToast";
 
 interface Offer {
   id: string;
@@ -166,6 +166,7 @@ const FirmaOfferten = () => {
   const { companyId } = useCachedCompany();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const zeigeSendeBlocker = useOfferSendBlockedToast();
   const t = useT();
   const { locale } = useI18n();
   const [offers, setOffers] = useState<Offer[]>([]);
@@ -220,15 +221,15 @@ const FirmaOfferten = () => {
         // Aufgabe mit Adresse. Die Liste war der einzige Sendeweg, der die Blocker
         // zur Fehlermeldung "offer_not_ready" verflacht hat; Detail-, Erstellen- und
         // Bearbeiten-Seite zeigen sie seit dem 2026-08-28.
-        toast({
-          title: result.blockers?.length
-            ? t("offer.send.blocked.title")
-            : t("offer.list.toast.sendFailed.title"),
-          description: result.blockers?.length
-            ? blockerListe(result.blockers, t)
-            : (result.error ?? t("offer.list.toast.sendFailed.description")),
-          variant: "destructive",
-        });
+        if (result.blockers?.length) {
+          zeigeSendeBlocker(result.blockers);
+        } else {
+          toast({
+            title: t("offer.list.toast.sendFailed.title"),
+            description: result.error ?? t("offer.list.toast.sendFailed.description"),
+            variant: "destructive",
+          });
+        }
         return;
       }
 

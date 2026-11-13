@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildOfferSendReadiness, type OfferSendReadinessRohdaten } from "../offerSendReadiness";
+import { buildOfferSendReadiness, summariseReadiness, type OfferSendReadinessRohdaten } from "../offerSendReadiness";
 import { resolveLocalizedRowField } from "../localizedRow";
 
 /**
@@ -24,6 +24,7 @@ const roh = (o: Partial<OfferSendReadinessRohdaten> = {}): OfferSendReadinessRoh
   paymentTerms: null,
   paymentTermsFromOfferRow: true,
   companyId: "firma-1",
+  agbServiceType: "entsorgung",
   agbSections: [agb({ title: "Conditions générales", content: "Payable sous 30 jours." })],
   declaredAttachmentLocale: "fr",
   hasAttachments: true,
@@ -68,6 +69,21 @@ describe("AGB ohne französische Fassung", () => {
       "GERMAN_FALLBACK:agb_section.content",
     ]);
     expect(r.blockers[0].entityId).toBe("agb-1");
+  });
+
+  it("nennt Abschnitt und Leistungsart, damit der Bediener ihn findet", () => {
+    // Der Fall vom 2026-11-03: zehnmal „AGB · Titel/Inhalt" ohne Abschnitt und
+    // ohne Leistungsart — der Bediener wusste nicht, was er übersetzen sollte.
+    const r = buildOfferSendReadiness(roh({ agbSections: [agb()] }), resolveLocalizedRowField);
+    for (const b of r.blockers) {
+      expect(b.label).toBe("Allgemeine Geschäftsbedingungen");
+      expect(b.scope).toBe("entsorgung");
+    }
+  });
+
+  it("der Abschnittstitel geht nicht in die Protokoll-Kurzfassung", () => {
+    const r = buildOfferSendReadiness(roh({ agbSections: [agb()] }), resolveLocalizedRowField);
+    expect(summariseReadiness(r)).not.toContain("Geschäftsbedingungen");
   });
 
   it("halb übersetzt zählt als nicht übersetzt", () => {

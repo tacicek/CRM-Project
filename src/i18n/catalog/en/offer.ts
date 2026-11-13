@@ -1114,5 +1114,29 @@ export const offer: Record<keyof typeof de, string> = {
     "{field}: required content is missing — absent in every language.",
   "offer.send.blocked.LOCALE_MISMATCH":
     "{field}: carries a different language than the document. PDF, e-mail and the public view must share one language.",
+  "offer.send.blocked.GERMAN_FALLBACK.paymentTerms":
+    "Payment terms: the offer has none of its own, and the company default exists only in German. Please enter the payment terms in the offer in {locale}.",
+  "offer.send.blocked.where.agbSection": "T&C {service} · “{section}” ({fields})",
+  "offer.send.blocked.field.title": "Title",
+  "offer.send.blocked.field.content": "Content",
+  "offer.send.blocked.field.paymentTerms": "Payment terms",
+  "offer.send.blocked.field.language": "Customer language",
+  "offer.send.blocked.field.attachmentLocale": "Attachment language",
+  "offer.send.blocked.field.description": "Description",
+  "offer.send.blocked.entity.offer": "Offer",
+  "offer.send.blocked.entity.offerItem": "Item",
+  "offer.send.blocked.entity.company": "Company settings",
+  "offer.send.blocked.entity.agbSection": "T&C",
+  "offer.send.blocked.entity.checklist": "Checklist",
+  "offer.send.blocked.entity.leistungsuebersicht": "Service overview",
+  "offer.send.blocked.entity.email": "E-mail",
+  "offer.send.blocked.entity.pdf": "PDF",
+  "offer.send.blocked.entity.publicView": "Public view",
+  "offer.send.blocked.entity.attachment": "Attachment",
+  "offer.send.blocked.action.openAgb": "Open T&C",
+  "offer.send.readiness.title": "Something is still missing in {locale} — the offer cannot be sent like this",
+  "offer.send.readiness.hint":
+    "Saving works. Sending only once the translations are in place — otherwise the customer would receive German text.",
+  "offer.send.readiness.checkFailed": "Could not check whether the offer can be sent in {locale}. It will be checked again when sending.",
 
 };

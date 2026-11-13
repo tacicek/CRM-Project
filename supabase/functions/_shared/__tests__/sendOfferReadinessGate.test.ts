@@ -70,6 +70,14 @@ describe("send-offer erzwingt die Sendebereitschaft selbst", () => {
     expect(QUELLE).toContain("if (!bereitschaft.ok) {");
   });
 
+  it("sucht die AGB mit der gemeinsamen Normalisierung, nicht mit einer eigenen Kopie", () => {
+    // Ledger E-04: bis 2026-11 stand hier eine eigene `.in`-Fassung, die andere
+    // Abschnitte fand als die, nach denen der Browser die AGB-PDF baut.
+    expect(QUELLE).toContain('from "../_shared/agbServiceType.ts"');
+    expect(QUELLE).not.toMatch(/const\s+normalizeServiceTypeForAgb\s*=/);
+    expect(QUELLE).toContain('.eq("service_type", agbServiceType)');
+  });
+
   it("leitet die Anhang-Sprache aus dem AUFRUF ab, nicht aus der Zeile", () => {
     // Vorher standen dort drei `localeClaims`, die alle `customerLocale` gegen
     // sich selbst verglichen — `x !== x` kann nicht feuern. Die Bytes der

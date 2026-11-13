@@ -8,6 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { Loader2, Save, Building2, Bell, FileText, MessageSquare, CheckCircle, Mail, Bot, Languages, Inbox, Copy } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { SecretKeyField, type SecretStatus } from "@/components/firma/SecretKeyField";
 import { INBOUND_WEBHOOK_EVENT, buildInboundWebhookUrl } from "@/lib/inboundEmailWebhook";
@@ -100,14 +101,23 @@ const PROFILE_DRAFT_FIELDS = [
   "primary_color", "pdf_template", "default_language",
 ] as const;
 
+const SETTINGS_TABS = ["profile", "notifications", "email", "sms", "reminders", "offerten", "ki", "calendar"] as const;
+
 const FirmaEinstellungen = () => {
   const { user } = useAuth();
   // Der ausgewaehlte Mandant ist die einzige Firmenquelle unter /firma.
   const { companyId: activeCompanyId, refresh: refreshCompanyContext } = useCompanyContext();
   const { t, locale } = useI18n();
   const { toast } = useToast();
+  // Sprungziel aus einer blockierten Offerte: `?tab=offerten&agb=entsorgung`
+  // öffnet direkt die AGB der Leistungsart, deren Übersetzung fehlt.
+  const [searchParams] = useSearchParams();
+  const tabParam = searchParams.get("tab");
+  const initialTab = SETTINGS_TABS.find((tab) => tab === tabParam) ?? "profile";
   const [company, setCompany] = useState<Company | null>(null);
-  const [selectedTemplateService, setSelectedTemplateService] = useState<string>("umzug");
+  const [selectedTemplateService, setSelectedTemplateService] = useState<string>(
+    () => searchParams.get("agb")?.trim() || "umzug",
+  );
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isSavingTwilio, setIsSavingTwilio] = useState(false);
@@ -599,7 +609,7 @@ const FirmaEinstellungen = () => {
             </div>
           </div>
 
-          <Tabs defaultValue="profile" className="w-full">
+          <Tabs defaultValue={initialTab} className="w-full">
             <TabsList className="mb-4 flex-wrap h-auto gap-1">
               <TabsTrigger value="profile">{t("settings.tab.profile")}</TabsTrigger>
               <TabsTrigger value="notifications">{t("settings.tab.notifications")}</TabsTrigger>
@@ -1292,7 +1302,7 @@ const FirmaEinstellungen = () => {
                   <AgbSectionEditor
                     companyId={company.id}
                     serviceType={selectedTemplateService}
-                    serviceLabel={availableServices.find(s => s.type === selectedTemplateService)?.label || selectedTemplateService}
+                    serviceLabel={availableServices.find(s => s.type === selectedTemplateService)?.label || getServiceLabel(selectedTemplateService, locale)}
                     allServiceTypes={availableServices}
                   />
                 </CardContent>

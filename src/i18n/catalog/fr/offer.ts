@@ -1121,5 +1121,29 @@ export const offer: Record<keyof typeof de, string> = {
     "{field} : information obligatoire manquante — absente dans toutes les langues.",
   "offer.send.blocked.LOCALE_MISMATCH":
     "{field} : porte une autre langue que le document. Le PDF, l'e-mail et la vue publique doivent partager la même langue.",
+  "offer.send.blocked.GERMAN_FALLBACK.paymentTerms":
+    "Conditions de paiement : l'offre n'en a pas en propre et celles de l'entreprise n'existent qu'en allemand. Veuillez saisir les conditions de paiement dans l'offre en {locale}.",
+  "offer.send.blocked.where.agbSection": "CG {service} · « {section} » ({fields})",
+  "offer.send.blocked.field.title": "Titre",
+  "offer.send.blocked.field.content": "Contenu",
+  "offer.send.blocked.field.paymentTerms": "Conditions de paiement",
+  "offer.send.blocked.field.language": "Langue du client",
+  "offer.send.blocked.field.attachmentLocale": "Langue des pièces jointes",
+  "offer.send.blocked.field.description": "Description",
+  "offer.send.blocked.entity.offer": "Offre",
+  "offer.send.blocked.entity.offerItem": "Position",
+  "offer.send.blocked.entity.company": "Paramètres de l'entreprise",
+  "offer.send.blocked.entity.agbSection": "CG",
+  "offer.send.blocked.entity.checklist": "Check-list",
+  "offer.send.blocked.entity.leistungsuebersicht": "Aperçu des prestations",
+  "offer.send.blocked.entity.email": "E-mail",
+  "offer.send.blocked.entity.pdf": "PDF",
+  "offer.send.blocked.entity.publicView": "Vue publique",
+  "offer.send.blocked.entity.attachment": "Pièce jointe",
+  "offer.send.blocked.action.openAgb": "Ouvrir les CG",
+  "offer.send.readiness.title": "Il manque encore quelque chose en {locale} — l'offre ne peut pas être envoyée ainsi",
+  "offer.send.readiness.hint":
+    "L'enregistrement est possible. L'envoi seulement une fois les traductions saisies — sinon le client recevrait un texte en allemand.",
+  "offer.send.readiness.checkFailed": "Impossible de vérifier si l'offre peut être envoyée en {locale}. La vérification sera refaite à l'envoi.",
 
 };
