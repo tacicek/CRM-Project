@@ -1,3 +1,4 @@
+import { offerFont } from "./utils/offerFont";
 import { Document, Image, Link, Page, Path, Polyline, StyleSheet, Svg, Text, View } from "@react-pdf/renderer";
 import { Footer, PDF_FOOTER_RESERVE_PT } from "./components/Footer";
 import { BlindOfferteDisclaimer } from "./components/BlindOfferteDisclaimer";
@@ -786,7 +787,7 @@ export const OfferPDFModern = ({ data }: OfferPDFModernProps) => {
 
   return (
     <Document>
-      <Page size="A4" style={styles.page}>
+      <Page size="A4" style={[styles.page, offerFont(data)]}>
         {/* ── Kopf ── */}
         <View style={styles.headerRow}>
           <View style={styles.headerLeft}>

@@ -8,6 +8,7 @@
  *   Address zone:   starts at 52 mm from top (~147 pt)
  *   Bottom margin: 20 mm = 57 pt
  */
+import { offerFont } from "./utils/offerFont";
 import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 import { AddressComparison } from "./components/AddressComparison";
 import { BlindOfferteDisclaimer } from "./components/BlindOfferteDisclaimer";
@@ -306,7 +307,7 @@ export const OfferPDFBrief = ({ data }: OfferPDFBriefProps) => {
         const isLastChunk = chunkIdx === chunks.length - 1;
 
         return (
-          <Page key={`brief-table-${chunkIdx}`} size="A4" style={styles.page}>
+          <Page key={`brief-table-${chunkIdx}`} size="A4" style={[styles.page, offerFont(data)]}>
             {chunkIdx === 0 ? (
               <>
                 {letterheadAndAddress}
@@ -352,7 +353,7 @@ export const OfferPDFBrief = ({ data }: OfferPDFBriefProps) => {
         );
       })}
 
-      <Page size="A4" style={styles.page}>
+      <Page size="A4" style={[styles.page, offerFont(data)]}>
         <View style={styles.pageTwoHeader}>
           {hasValidLogo(company.logo) ? (
             <Image style={styles.pageTwoLogo} src={company.logo!} cache={false} />

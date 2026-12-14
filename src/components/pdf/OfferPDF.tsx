@@ -1,3 +1,4 @@
+import { offerFont } from "./utils/offerFont";
 import { Document, Font, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 import { Header } from "./components/Header";
 import { CustomerSection } from "./components/CustomerSection";
@@ -198,7 +199,7 @@ export const OfferPDF = ({ data }: OfferPDFProps) => {
         const isLastChunk = chunkIdx === chunks.length - 1;
 
         return (
-          <Page key={`offer-table-${chunkIdx}`} size="A4" style={styles.page}>
+          <Page key={`offer-table-${chunkIdx}`} size="A4" style={[styles.page, offerFont(data)]}>
             {chunkIdx === 0 ? (
               <>
                 {/* Dark header band — bleeds to edges (negative margin handled in Header) */}
