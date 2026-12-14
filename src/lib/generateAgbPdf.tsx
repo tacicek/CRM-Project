@@ -1,5 +1,5 @@
 import { Document, pdf } from "@react-pdf/renderer";
-import { AgbPdfSection } from "@/components/pdf/AgbPdfSection";
+import { AgbPdfSection, type AgbCompanyContact } from "@/components/pdf/AgbPdfSection";
 import type { OfferAgbSection } from "@/components/pdf/types/offer.types";
 import { DEFAULT_LOCALE, type Locale } from "@/i18n/locale";
 
@@ -13,19 +13,27 @@ import { DEFAULT_LOCALE, type Locale } from "@/i18n/locale";
  * translated here; `section.title` / `section.content` are printed as passed in.
  *
  * Rendering is delegated to the shared <AgbPdfSection/> so this attachment and the in-offer
- * AGB page produce identical output. Sections are rendered in the given order — the caller
+ * AGB page show identical sections. Sections are rendered in the given order — the caller
  * already selects them `ORDER BY display_order`.
+ *
+ * `company` is printed as a footer on every page (name, address, phone, e-mail): this
+ * attachment is opened on its own, without the offer around it.
  */
 export const generateAgbPdfBase64 = async (
   sections: OfferAgbSection[],
-  companyName?: string,
+  company: AgbCompanyContact,
   locale: Locale = DEFAULT_LOCALE
 ): Promise<string | null> => {
   if (!sections || sections.length === 0) return null;
 
   const doc = pdf(
     <Document>
-      <AgbPdfSection sections={sections} locale={locale} companyName={companyName} />
+      <AgbPdfSection
+        sections={sections}
+        locale={locale}
+        companyName={company.name}
+        contact={company}
+      />
     </Document>
   );
   const pdfBlob = await doc.toBlob();

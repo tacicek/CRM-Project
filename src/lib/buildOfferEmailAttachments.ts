@@ -216,7 +216,15 @@ export const buildOfferEmailAttachments = async (
       }
       agbPdfBase64 = await generateAgbPdfBase64(
         parsedAgb.value,
-        companyData.company_name,
+        {
+          name: companyData.company_name,
+          street: companyData.street,
+          houseNumber: companyData.house_number,
+          plz: companyData.plz,
+          city: companyData.city,
+          phone: companyData.phone,
+          email: companyData.email,
+        },
         documentLocale
       );
     }
