@@ -256,9 +256,9 @@ describe("buildReminderActions — Verschwiegenheit", () => {
 
 describe("notify-appointment-reminder — Quelltext", () => {
   const quelle = readFileSync(
-    new URL("../../notify-appointment-reminder/index.ts", import.meta.url),
+    new URL("../../notify-appointment-reminder/customerDigest.ts", import.meta.url),
     "utf8",
-  );
+  ) + "\n" + readFileSync(new URL("../../notify-appointment-reminder/index.ts", import.meta.url), "utf8");
 
   it("baut keine Adresse mehr in die Abfrage", () => {
     // Zusammengesetzt statt woertlich: die Abschlussmessung durchsucht den
@@ -290,11 +290,11 @@ describe("notify-appointment-reminder — Quelltext", () => {
       .split("\n")
       .map((z, i) => ({ nr: i + 1, text: z }))
       .filter((z) => z.text.includes("customer_action_token"));
-    // Feldbeschreibung, Spaltenliste der Abfrage, Uebergabe an den Helfer.
+    // Feldbeschreibung, Uebergabe an den Helfer, Spaltenliste der Abfrage.
     expect(zeilen).toHaveLength(3);
     expect(zeilen[0].text).toContain("customer_action_token: string | null;");
-    expect(zeilen[1].text.trim()).toBe("customer_action_token");
-    expect(zeilen[2].text).toContain("actionToken: appointment.customer_action_token,");
+    expect(zeilen[2].text.trim()).toBe("customer_action_token");
+    expect(zeilen[1].text).toContain("actionToken: appointment.customer_action_token,");
   });
 
   it("schreibt das Token in keine Zeile, die etwas ausgibt oder ablegt", () => {
@@ -399,50 +399,40 @@ describe("renderCancelAction", () => {
   });
 });
 
-// ── Das Typversprechen der beiden Abfragen ──────────────────────────────────
+describe("notify-appointment-reminder — only tomorrow's customer digest uses action tokens", () => {
+  const handler = readFileSync(new URL("../../notify-appointment-reminder/index.ts", import.meta.url), "utf8");
+  const digest = readFileSync(new URL("../../notify-appointment-reminder/customerDigest.ts", import.meta.url), "utf8");
+  const order = readFileSync(new URL("../../notify-auftrag-reminder/index.ts", import.meta.url), "utf8");
 
-describe("notify-appointment-reminder — Abfragen und Typen", () => {
-  const quelle = readFileSync(
-    new URL("../../notify-appointment-reminder/index.ts", import.meta.url),
-    "utf8",
-  );
-
-  const abschnitt = (von: string, bis: string): string => {
-    const a = quelle.indexOf(von);
-    const b = quelle.indexOf(bis, a);
-    return quelle.slice(a, b);
-  };
-
-  it("verspricht das Token nur im Typ der Heute-Zeilen", () => {
-    const basis = abschnitt("interface Appointment {", "interface TodayAppointment");
-    expect(basis).not.toContain("customer_action_token");
-    const heute = abschnitt("interface TodayAppointment", "interface Company {");
-    expect(heute).toContain("customer_action_token: string | null;");
+  it("keeps tokens out of internal appointments", () => {
+    const columns = handler.slice(handler.indexOf("const appointmentColumns"), handler.indexOf("async function customerDigests"));
+    expect(columns).toContain("appointment_date");
+    expect(columns).not.toContain("customer_action_token");
+    expect(handler.slice(handler.indexOf("const handler ="))).not.toContain("customer_action_token");
   });
 
-  it("waehlt das Token nur in der Heute-Abfrage aus", () => {
-    const heuteAbfrage = abschnitt("// Get today's appointments", '.eq("appointment_date", todayStr)');
-    expect(heuteAbfrage).toContain("customer_action_token");
-    const morgenAbfrage = abschnitt("// Get tomorrow's Besichtigung", '.eq("appointment_date", tomorrowStr)');
-    expect(morgenAbfrage).not.toContain("customer_action_token");
+  it("only selects the token for active customer appointments tomorrow", () => {
+    const select = handler.slice(handler.indexOf("async function customerDigests"), handler.indexOf("let sent = 0"));
+    expect(select).toContain("customer_action_token");
+    expect(select).toContain('.eq("appointment_date", tomorrow)');
+    expect(select).toContain('.in("status", ["pending", "confirmed"])');
+    expect(handler.match(/customer_action_token/g)).toHaveLength(1);
   });
 
-  it("laeuft ueber die Heute-Zeilen als TodayAppointment und ueber morgen als Appointment", () => {
-    expect(quelle).toContain("appointments as TodayAppointment[]");
-    expect(quelle).toContain("(tomorrowBesichtigungen || []) as Appointment[]");
+  it("has no second customer dispatch in the work order or the same-day loop", () => {
+    expect(order).not.toContain("get_auftraege_needing_customer_reminders");
+    expect(order).not.toMatch(/to:\s*\[?auftrag\.customer_email/);
+    expect(handler).not.toMatch(/one_hour|two_hour_sms|sendTwilioSms|to:\s*\[?appointment\.customer_email/);
+    expect(handler).toContain("notifyCompany(db, appointment");
   });
 
-  it("fasst das Token nur im Ein-Stunden-Zweig an", () => {
-    const einStunde = abschnitt("// 1-hour reminder with cancel option", "// 2-hour reminder");
-    expect(einStunde).toContain("actionToken: appointment.customer_action_token");
-    // Ausserhalb dieses Zweigs kommt der Aufruf nicht vor.
-    expect(quelle.split("buildReminderActions(")).toHaveLength(2);
+  it("only hands each appointment token to the trusted action builder", () => {
+    expect(digest.split("buildReminderActions(")).toHaveLength(2);
+    expect(digest).toContain("actionToken: appointment.customer_action_token");
   });
 
-  it("setzt den Aktionsabschnitt aus dem reinen Renderer ein", () => {
-    expect(quelle).toContain("renderCancelAction(aktionen, {");
-    expect(quelle).toContain("${actionSectionHtml}");
-    // Keine zweite, nachgebaute Bedingung in der Vorlage.
-    expect(quelle).not.toContain("cancelHref ? `");
+  it("uses the pure renderer without a second href builder", () => {
+    expect(digest).toContain("renderCancelAction(actions, {");
+    expect(digest).not.toContain("cancelHref ? `");
   });
 });
