@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { format } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { detectConflicts, type ConflictResult } from "@/lib/appointmentConflicts";
@@ -104,6 +104,7 @@ interface AppointmentModalProps {
   companyId: string | null;
   onSaved: () => void;
   initialLeadId?: string | null;
+  initialOfferId?: string | null;
 }
 
 // Icon + tooltip key only. The visible label comes from getAppointmentTypeLabel(value, locale),
@@ -118,6 +119,32 @@ const appointmentTypes = [
 
 const statusOptions = ["pending", "confirmed", "completed", "cancelled"] as const;
 
+const newAppointmentForm = () => ({
+  appointment_type: "besichtigung",
+  status: "pending",
+  appointment_date: format(new Date(), "yyyy-MM-dd"),
+  start_time: "09:00",
+  end_time: "10:00",
+  all_day: false,
+  title: "",
+  description: "",
+  internal_notes: "",
+  location_address: "",
+  location_plz: "",
+  location_city: "",
+  location_notes: "",
+  customer_first_name: "",
+  customer_last_name: "",
+  customer_email: "",
+  customer_phone: "",
+  assigned_team_member_ids: [] as string[],
+  required_vehicles: [] as string[],
+  required_equipment: [] as string[],
+  is_recurring: false,
+  recurrence_pattern: "weekly" as "daily" | "weekly" | "biweekly" | "monthly",
+  recurrence_end_date: "",
+});
+
 export const AppointmentModal = ({
   isOpen,
   onClose,
@@ -126,6 +153,7 @@ export const AppointmentModal = ({
   companyId,
   onSaved,
   initialLeadId,
+  initialOfferId,
   initialType,
   initialTitle,
 }: AppointmentModalProps) => {
@@ -135,7 +163,7 @@ export const AppointmentModal = ({
   const [conflicts, setConflicts] = useState<ConflictResult<Appointment>[]>([]);
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [resources, setResources] = useState<Resource[]>([]);
-  const [_leadLoading, setLeadLoading] = useState(false);
+  const [leadLoading, setLeadLoading] = useState(false);
   const [acceptedLeads, setSelectableLeads] = useState<SelectableLead[]>([]);
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
 
@@ -144,34 +172,13 @@ export const AppointmentModal = ({
   const [leadLanguage, setLeadLanguage] = useState<Locale | null>(null);
   const [companyLanguage, setCompanyLanguage] = useState<Locale>(DEFAULT_LOCALE);
 
-  const [formData, setFormData] = useState({
-    appointment_type: "besichtigung",
-    status: "pending",
-    appointment_date: format(new Date(), "yyyy-MM-dd"),
-    start_time: "09:00",
-    end_time: "10:00",
-    all_day: false,
-    title: "",
-    description: "",
-    internal_notes: "",
-    location_address: "",
-    location_plz: "",
-    location_city: "",
-    location_notes: "",
-    customer_first_name: "",
-    customer_last_name: "",
-    customer_email: "",
-    customer_phone: "",
-    assigned_team_member_ids: [] as string[],
-    required_vehicles: [] as string[],
-    required_equipment: [] as string[],
-    is_recurring: false,
-    recurrence_pattern: "weekly" as "daily" | "weekly" | "biweekly" | "monthly",
-    recurrence_end_date: "",
-  });
+  const [formData, setFormData] = useState(newAppointmentForm);
 
-  // Initialize form with appointment data or defaults
-  useEffect(() => {
+  const linkedLeadId = appointment ? appointment.lead_id : initialLeadId ?? null;
+  // Initialize before the dialog accepts input, including on rapid reopen.
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+    setSelectedLeadId(linkedLeadId);
     if (appointment) {
       setFormData({
         appointment_type: appointment.appointment_type,
@@ -198,28 +205,15 @@ export const AppointmentModal = ({
         recurrence_pattern: "weekly" as const,
         recurrence_end_date: "",
       });
-    } else if (initialDate) {
-      setFormData((prev) => ({
-        ...prev,
-        appointment_type: initialType || "besichtigung",
-        appointment_date: format(initialDate, "yyyy-MM-dd"),
+    } else {
+      setFormData({
+        ...newAppointmentForm(),
+        appointment_type: appointmentTypes.find(({ value }) => value === initialType)?.value ?? "besichtigung",
+        appointment_date: format(initialDate ?? new Date(), "yyyy-MM-dd"),
         title: initialTitle || "",
-        description: "",
-        internal_notes: "",
-        location_address: "",
-        location_plz: "",
-        location_city: "",
-        location_notes: "",
-        customer_first_name: "",
-        customer_last_name: "",
-        customer_email: "",
-        customer_phone: "",
-        assigned_team_member_ids: [],
-        required_vehicles: [],
-        required_equipment: [],
-      }));
+      });
     }
-  }, [appointment, initialDate, initialType, initialTitle, isOpen]);
+  }, [appointment, initialDate, initialType, initialTitle, isOpen, linkedLeadId]);
 
   // Load team members, resources, and accepted leads
   useEffect(() => {
@@ -282,16 +276,10 @@ export const AppointmentModal = ({
 
     if (isOpen) {
       loadResources();
-      // Set selected lead if initialLeadId is provided
-      if (initialLeadId) {
-        setSelectedLeadId(initialLeadId);
-      } else {
-        setSelectedLeadId(null);
-      }
       // No lead → no customer language yet; the company default applies until one is picked.
       setLeadLanguage(null);
     }
-  }, [isOpen, companyId, initialLeadId]);
+  }, [isOpen, companyId, linkedLeadId]);
 
   // Check for conflicts - debounced to avoid race conditions on rapid changes
   const conflictRequestIdRef = useRef(0);
@@ -331,11 +319,17 @@ export const AppointmentModal = ({
     return () => clearTimeout(timeoutId);
   }, [formData.appointment_date, formData.start_time, formData.end_time, formData.assigned_team_member_ids, formData.required_vehicles, companyId, appointment]);
 
+  const translation = useRef({ t, locale });
+  useEffect(() => { translation.current = { t, locale }; }, [t, locale]);
+
   // Fetch lead data when initialLeadId is provided
   useEffect(() => {
+    if (!initialLeadId || !companyId || !isOpen || appointment) {
+      setLeadLoading(false);
+      return;
+    }
+    let cancelled = false;
     const fetchLeadData = async () => {
-      if (!initialLeadId || !isOpen) return;
-      
       setLeadLoading(true);
       try {
         const { data: lead, error } = await supabase
@@ -354,8 +348,11 @@ export const AppointmentModal = ({
             preferred_date,
             language
           `)
+          .eq("company_id", companyId)
           .eq("id", initialLeadId)
-          .maybeSingle();
+          .single();
+
+        if (cancelled) return;
 
         if (error) throw error;
 
@@ -369,10 +366,8 @@ export const AppointmentModal = ({
 
           setFormData(prev => ({
             ...prev,
-            appointment_type: "besichtigung",
-            // Operator's own calendar entry — the confirmation e-mail renders the appointment
-            // TYPE in the customer's language and never this title.
-            title: t("calendar.appointmentTitle.besichtigung", { name: customerName }),
+            title: prev.title.trim() || [getAppointmentTypeLabel(prev.appointment_type, translation.current.locale), customerName]
+              .filter(Boolean).join(" – "),
             location_address: fullAddress,
             location_plz: lead.from_plz || "",
             location_city: lead.from_city || "",
@@ -386,15 +381,18 @@ export const AppointmentModal = ({
           }));
         }
       } catch (e) {
+        if (cancelled) return;
+        setSelectedLeadId(null);
         console.error("Error fetching lead data:", e);
-        toast.error(t("calendar.modal.error.leadLoadFailed"));
+        toast.error(translation.current.t("calendar.modal.error.leadLoadFailed"));
       } finally {
-        setLeadLoading(false);
+        if (!cancelled) setLeadLoading(false);
       }
     };
 
-    fetchLeadData();
-  }, [initialLeadId, isOpen, t]);
+    void fetchLeadData();
+    return () => { cancelled = true; };
+  }, [initialLeadId, companyId, isOpen, appointment]);
 
   const handleSubmit = async () => {
     if (!companyId) return;
@@ -427,9 +425,22 @@ export const AppointmentModal = ({
 
     setLoading(true);
     try {
+      // The offer is valid only for the original lead. A URL alone is not proof.
+      let offerId = appointment && appointment.lead_id === selectedLeadId ? appointment.offer_id : null;
+      if (!appointment && initialOfferId && selectedLeadId && initialLeadId === selectedLeadId) {
+        const { data, error } = await supabase.from("offers")
+          .select("id")
+          .eq("company_id", companyId)
+          .eq("lead_id", selectedLeadId)
+          .eq("id", initialOfferId)
+          .single();
+        if (error) throw error;
+        offerId = data.id;
+      }
       const payload = {
         company_id: companyId,
-        lead_id: selectedLeadId || initialLeadId || null,
+        lead_id: selectedLeadId,
+        offer_id: offerId,
         appointment_type: formData.appointment_type as "besichtigung" | "service" | "follow_up" | "meeting" | "blocked",
         status: formData.status as "pending" | "confirmed" | "completed" | "cancelled" | "rescheduled" | "no_show",
         appointment_date: formData.appointment_date,
@@ -455,9 +466,6 @@ export const AppointmentModal = ({
           formData.required_vehicles.length > 0 ? formData.required_vehicles : null,
         required_equipment:
           formData.required_equipment.length > 0 ? formData.required_equipment : null,
-        is_recurring: formData.is_recurring,
-        recurrence_pattern: formData.is_recurring ? formData.recurrence_pattern : null,
-        recurrence_end_date: formData.is_recurring && formData.recurrence_end_date ? formData.recurrence_end_date : null,
       };
 
       if (appointment) {
@@ -474,7 +482,13 @@ export const AppointmentModal = ({
         // language of an existing appointment whose confirmation mail already went out.
         const { data: insertedAppointment, error } = await supabase
           .from("appointments")
-          .insert([{ ...payload, language: leadLanguage ?? companyLanguage }])
+          .insert([{
+            ...payload,
+            language: leadLanguage ?? companyLanguage,
+            is_recurring: formData.is_recurring,
+            recurrence_pattern: formData.is_recurring ? formData.recurrence_pattern : null,
+            recurrence_end_date: formData.is_recurring && formData.recurrence_end_date ? formData.recurrence_end_date : null,
+          }])
           .select("id")
           .single();
 
@@ -536,13 +550,12 @@ export const AppointmentModal = ({
         // Generate recurring appointments if needed
         if (formData.is_recurring && insertedAppointment?.id) {
           try {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const { data: countResult, error: recurringError } = await (supabase as any)
+            const { data: countResult, error: recurringError } = await supabase
               .rpc("generate_recurring_appointments", {
                 p_parent_id: insertedAppointment.id,
-                p_end_date: formData.recurrence_end_date || null,
+                p_end_date: formData.recurrence_end_date || undefined,
               });
-            
+
             if (recurringError) {
               console.error("Error generating recurring appointments:", recurringError);
               toast.warning(t("calendar.modal.warn.recurrencesFailed"));
@@ -553,7 +566,7 @@ export const AppointmentModal = ({
             }
           } catch (recurringErr) {
             console.error("Error generating recurring appointments:", recurringErr);
-            toast.success(t("calendar.modal.saved.created"));
+            toast.warning(t("calendar.modal.warn.recurrencesFailed"));
           }
         } else {
           toast.success(t("calendar.modal.saved.created"));
@@ -603,9 +616,8 @@ export const AppointmentModal = ({
 
     setFormData(prev => ({
       ...prev,
-      appointment_type: "besichtigung",
       title: customerName
-        ? t("calendar.appointmentTitle.besichtigung", { name: customerName })
+        ? [getAppointmentTypeLabel(prev.appointment_type, locale), customerName].join(" – ")
         : prev.title,
       location_address: fullAddress,
       location_plz: lead.from_plz || "",
@@ -648,6 +660,7 @@ export const AppointmentModal = ({
                   <Button
                     key={type.value}
                     type="button"
+                    aria-pressed={formData.appointment_type === type.value}
                     variant={formData.appointment_type === type.value ? "default" : "outline"}
                     size="sm"
                     className="flex flex-col h-auto py-3 gap-1"
@@ -671,7 +684,7 @@ export const AppointmentModal = ({
           </div>
 
           {/* Title & Status */}
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="title">{t("calendar.modal.titleLabel")} *</Label>
               <Input
@@ -702,7 +715,7 @@ export const AppointmentModal = ({
           </div>
 
           {/* Date & Time */}
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div className="space-y-2">
               <Label htmlFor="date">{t("common.date")} *</Label>
               <DatePicker
@@ -752,22 +765,24 @@ export const AppointmentModal = ({
                 {t("calendar.modal.allDay")}
               </Label>
             </div>
-            <div className="flex items-center gap-2">
-              <Checkbox
-                id="is_recurring"
-                checked={formData.is_recurring}
-                onCheckedChange={(checked) =>
-                  setFormData({ ...formData, is_recurring: !!checked })
-                }
-              />
-              <Label htmlFor="is_recurring" className="cursor-pointer">
-                {t("calendar.modal.recurring")}
-              </Label>
-            </div>
+            {!appointment && (
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="is_recurring"
+                  checked={formData.is_recurring}
+                  onCheckedChange={(checked) =>
+                    setFormData({ ...formData, is_recurring: !!checked })
+                  }
+                />
+                <Label htmlFor="is_recurring" className="cursor-pointer">
+                  {t("calendar.modal.recurring")}
+                </Label>
+              </div>
+            )}
           </div>
 
           {/* Recurring Options */}
-          {formData.is_recurring && (
+          {!appointment && formData.is_recurring && (
             <div className="grid grid-cols-2 gap-4 p-4 bg-muted/50 rounded-lg">
               <div className="space-y-2">
                 <Label htmlFor="recurrence_pattern">{t("calendar.modal.recurrence")}</Label>
@@ -852,6 +867,7 @@ export const AppointmentModal = ({
               {/* Lead Selector - Only show if there are accepted leads */}
               {acceptedLeads.length > 0 && (
                 <Select
+                  disabled={leadLoading}
                   value={selectedLeadId || "manual"}
                   onValueChange={handleLeadSelect}
                 >
@@ -874,7 +890,7 @@ export const AppointmentModal = ({
                 </Select>
               )}
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Input
                   placeholder={t("common.firstName")}
                   value={formData.customer_first_name}
@@ -937,7 +953,7 @@ export const AppointmentModal = ({
                 setFormData({ ...formData, location_address: e.target.value })
               }
             />
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Input
                 placeholder={t("common.plz")}
                 value={formData.location_plz}
@@ -1111,7 +1127,7 @@ export const AppointmentModal = ({
           <Button variant="outline" onClick={onClose} disabled={loading}>
             {t("common.cancel")}
           </Button>
-          <Button onClick={handleSubmit} disabled={loading}>
+          <Button onClick={handleSubmit} disabled={loading || leadLoading}>
             {loading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
             {appointment ? t("calendar.modal.update") : t("common.create")}
           </Button>

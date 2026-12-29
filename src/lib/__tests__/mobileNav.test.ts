@@ -73,6 +73,16 @@ describe("findActiveTabUrl", () => {
     expect(findActiveTabUrl("/firma/anfragen/42", tabs)).toBe("/firma/anfragen");
   });
 
+  it.each([
+    ["/firma/manual-import", "/firma/anfragen"],
+    ["/firma/offerte-bearbeiten/abc", "/firma/offerten"],
+    ["/firma/nachtrag/abc", "/firma/offerten"],
+    ["/firma/kalender/", "/firma/kalender"],
+    ["/firma/offerte-bearbeiten-alt/abc", null],
+  ])("resolves %s to its section", (path, expected) => {
+    expect(findActiveTabUrl(path, tabs)).toBe(expected);
+  });
+
   it("prefers the longest matching prefix", () => {
     const withNested = [...tabs, "/firma/offerten/entwurf"];
     expect(findActiveTabUrl("/firma/offerten/entwurf/7", withNested)).toBe(

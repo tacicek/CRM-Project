@@ -72,6 +72,8 @@ export const assembleWorkItems = (
     return {
       id: lead.id,
       leadId: lead.id,
+      offerId: current?.id ?? null,
+      hasDraft: current?.status === "draft" && current.sent_at === null,
       serviceType: lead.service_type,
       title: lead.service_type ?? "",
       from: lead.from_city,
@@ -83,4 +85,16 @@ export const assembleWorkItems = (
       createdAt: lead.created_at,
     };
   });
+};
+
+/** Keep the current revision attached to the next step, even on the dashboard. */
+export const workItemActionUrl = (item: WorkItem): string => {
+  if (item.hasDraft && item.offerId) return `/firma/offerte-bearbeiten/${item.offerId}`;
+  if (item.status === "neu") return `/firma/offerten/neu?lead=${item.leadId}`;
+  if (item.status === "gewonnen") {
+    const params = new URLSearchParams({ newAppointment: "true", type: "service", leadId: item.leadId });
+    if (item.offerId) params.set("offerId", item.offerId);
+    return `/firma/kalender?${params}`;
+  }
+  return item.offerId ? `/firma/offerten/${item.offerId}` : `/firma/anfragen?lead=${item.leadId}`;
 };

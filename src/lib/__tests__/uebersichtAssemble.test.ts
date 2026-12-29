@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assembleWorkItems, type LeadRow, type OfferRow } from "@/lib/uebersichtAssemble";
+import { assembleWorkItems, workItemActionUrl, type LeadRow, type OfferRow } from "@/lib/uebersichtAssemble";
 
 const NOW = new Date("2026-07-28T12:00:00Z");
 const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86_400_000).toISOString();
@@ -97,5 +97,28 @@ describe("assembleWorkItems", () => {
     const [item] = assembleWorkItems([lead({ from_city: null, to_city: null })], [], [], NOW);
     expect(item.from).toBeNull();
     expect(item.to).toBeNull();
+  });
+});
+
+describe("dashboard actions", () => {
+  it("creates an offer for a new lead and reopens a draft on its current revision", () => {
+    const [fresh] = assembleWorkItems([lead()], [], [], NOW);
+    expect(workItemActionUrl(fresh)).toBe("/firma/offerten/neu?lead=l1");
+    const [draft] = assembleWorkItems([lead()], [
+      offerRow({ superseded_at: daysAgo(2) }),
+      offerRow({ status: "draft", version_number: 2, sent_at: null, id: "v2" }),
+    ], [], NOW);
+    expect(workItemActionUrl(draft)).toBe("/firma/offerte-bearbeiten/v2");
+  });
+
+  it("opens a sent offer and carries an accepted offer into the service appointment", () => {
+    const [sent] = assembleWorkItems([lead()], [offerRow()], [], NOW);
+    expect(workItemActionUrl(sent)).toBe("/firma/offerten/o1");
+    const [won] = assembleWorkItems([lead()], [offerRow({ accepted_at: daysAgo(1) })], [], NOW);
+    const target = new URL(workItemActionUrl(won), "https://example.test");
+    expect(target.pathname).toBe("/firma/kalender");
+    expect(Object.fromEntries(target.searchParams)).toEqual({
+      leadId: "l1", offerId: "o1", newAppointment: "true", type: "service",
+    });
   });
 });

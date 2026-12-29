@@ -9,6 +9,7 @@ import {
   Warehouse,
   type LucideIcon,
 } from "lucide-react";
+import { workItemActionUrl } from "@/lib/uebersichtAssemble";
 import { useNavigate } from "react-router-dom";
 import { useI18n, useT } from "@/i18n/useI18n";
 import { formatAmount } from "@/i18n/format";
@@ -94,6 +95,10 @@ const SERVICE_ICON: Record<string, LucideIcon> = {
 const iconFor = (serviceType: string | null): LucideIcon =>
   SERVICE_ICON[(serviceType ?? "").toLowerCase()] ?? Truck;
 
+const lookFor = (item: WorkItem): StatusLook => item.hasDraft
+  ? { ...LOOK.neu, actionKey: "offer.edit.title", pillKey: "stage.offer_draft", labelKey: "stage.offer_draft" }
+  : LOOK[item.status];
+
 const Dot = ({ status }: { status: WorkItemStatus }) => (
   <span
     className={`h-[7px] w-[7px] shrink-0 rounded-full ${LOOK[status].dot}`}
@@ -115,7 +120,7 @@ const Dot = ({ status }: { status: WorkItemStatus }) => (
 const Card = ({ item, onOpen, onAct }: { item: WorkItem; onOpen: () => void; onAct: () => void }) => {
   const t = useT();
   const { locale } = useI18n();
-  const look = LOOK[item.status];
+  const look = lookFor(item);
   const Icon = iconFor(item.serviceType);
 
   const statusText =
@@ -171,7 +176,7 @@ const Card = ({ item, onOpen, onAct }: { item: WorkItem; onOpen: () => void; onA
 const Row = ({ item, onOpen, onAct }: { item: WorkItem; onOpen: () => void; onAct: () => void }) => {
   const t = useT();
   const { locale } = useI18n();
-  const look = LOOK[item.status];
+  const look = lookFor(item);
 
   const statusText =
     item.status === "ueberfaellig" && item.daysOpen !== null
@@ -228,10 +233,7 @@ export const WorkItems = ({
   const navigate = useNavigate();
 
   const open = (item: WorkItem) => navigate(`/firma/anfragen?lead=${item.leadId}`);
-  const act = (item: WorkItem) =>
-    item.status === "neu"
-      ? navigate(`/firma/offerte-erstellen?lead=${item.leadId}`)
-      : navigate(`/firma/anfragen?lead=${item.leadId}`);
+  const act = (item: WorkItem) => navigate(workItemActionUrl(item));
 
   if (variant === "list") {
     return (

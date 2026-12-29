@@ -75,7 +75,7 @@ export const receipt: Record<keyof typeof de, string> = {
   "receipt.invalid.total": "At least one service and a positive total are required to issue the receipt.",
   "receipt.invalid.signature": "The signature could not be captured. Please draw it again.",
   "receipt.sourceAdjustment": "Price adjustment according to source document",
-  "receipt.sourceReconciled": "The agreed work order total has been carried over. Check the services, discount and extras before issuing.",
+  "receipt.sourceReconciled": "Check the services, discount and extras against the work order before issuing the receipt.",
   "receipt.unsaved": "Unsaved changes",
   "receipt.include": "Charge for service",
   "receipt.draft": "Draft",

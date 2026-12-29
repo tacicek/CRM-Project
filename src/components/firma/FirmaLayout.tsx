@@ -10,11 +10,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { firmaImports } from "@/App";
 import { MODULES } from "@/config/modules";
 import {
+  FIRMA_NAV_ITEMS,
   FIRMA_FALLBACK_ICON,
   FIRMA_NAV_GROUPS,
   FIRMA_QUICK_LINKS,
   type FirmaNavItem,
 } from "@/config/firmaNav";
+import { findActiveTabUrl } from "@/lib/mobileNav";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -48,7 +51,7 @@ import {
   ChevronDown,
   Check,
   Search,
-  MoreHorizontal,
+  PanelLeft,
 } from "lucide-react";
 
 interface FirmaLayoutProps {
@@ -88,133 +91,98 @@ const isVisible = (item: FirmaNavItem) => item.moduleKey === null || MODULES[ite
 // =============================================================================
 
 const FirmaSidebar = ({
-  company,
-  user,
-  groups,
-  quickLinks,
-  onSignOut,
+  company, user, groups, quickLinks, activeUrl, collapsed, onSearch, onSignOut,
 }: {
   company: Company;
   user: { email?: string | null };
   groups: MenuGroup[];
   quickLinks: MenuItem[];
+  activeUrl: string | null;
+  collapsed: boolean;
+  onSearch: () => void;
   onSignOut: () => void;
 }) => {
-  const location = useLocation();
   const t = useT();
-  const isActive = (url: string) => location.pathname === url;
-
-  const initials = company.company_name
-    .replace(/[^a-zA-ZäöüÄÖÜ\s]/g, "")
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join("")
-    .toUpperCase() || "CO";
-
-  const userEmail = user.email || "";
-  const userName = userEmail.split("@")[0] || t("nav.user");
-  const userInitials = userName.slice(0, 2).toUpperCase();
+  const initials = company.company_name.trim().split(/\s+/).slice(0, 2).map(w => w[0]).join("").toUpperCase();
+  const userName = user.email?.split("@")[0] || t("nav.user");
+  const renderItem = (item: MenuItem) => {
+    const active = activeUrl === item.url;
+    const title = t(item.titleKey);
+    return (
+      <Link
+        key={item.url}
+        to={item.url}
+        aria-current={active ? "page" : undefined}
+        title={collapsed ? title : undefined}
+        className={cn(
+          "relative flex min-h-9 items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-[13.5px] leading-5 transition-colors focus-visible:outline-folk-mint",
+          collapsed && "justify-center",
+          active
+            ? "bg-gradient-to-r from-[#0f5f4b] to-[#13755c] font-bold text-white shadow-sm"
+            : "font-medium text-folk-ink2 hover:bg-folk-bg-warm hover:text-folk-ink",
+        )}
+      >
+        <item.icon className="h-4 w-4 shrink-0" strokeWidth={active ? 2 : 1.7} aria-hidden />
+        <span className={collapsed ? "sr-only" : "min-w-0 flex-1"}>{title}</span>
+        {item.badge && (
+          <span className={cn("rounded-full bg-amber-300 px-1.5 text-[11px] font-bold tabular-nums leading-[18px] text-amber-950",
+            collapsed && "absolute -right-1 -top-1 px-1 text-[10px] leading-4")}>
+            {item.badge}
+          </span>
+        )}
+      </Link>
+    );
+  };
 
   return (
-    <aside className="flex h-full w-60 shrink-0 flex-col border-r border-folk-line bg-folk-sidebar font-sans text-folk-ink">
-      {/* Workspace header */}
-      <div className="border-b border-folk-line px-3 pt-3 pb-2.5">
-        <div className="flex items-center gap-2 rounded-lg px-2 py-1.5">
+    <aside id="firma-sidebar" className={cn("flex h-full flex-col border-r border-folk-line bg-folk-card text-folk-ink", collapsed ? "w-16" : "w-[248px]")}>
+      <div className="border-b border-folk-line p-3">
+        <Link to="/firma" className="flex items-center gap-2.5 rounded-lg" title={company.company_name}>
           {company.logo_url ? (
-            <img src={company.logo_url} alt={company.company_name} className="h-6 w-6 rounded-md object-cover" />
+            <img src={company.logo_url} alt={company.company_name} className="h-9 w-9 rounded-lg object-contain" />
           ) : (
-            <div className="grid h-6 w-6 place-items-center rounded-md bg-folk-ink text-[13px] font-bold tracking-tight text-folk-bg">
-              {initials}
-            </div>
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-folk-mint text-sm font-bold text-folk-bg">{initials}</span>
           )}
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-[15px] font-semibold leading-tight text-folk-ink">
-              {company.company_name}
-            </div>
-            <div className="mt-px text-[13px] text-folk-ink3">{t("nav.workspace")}</div>
-          </div>
-          <ChevronDown className="h-3.5 w-3.5 text-folk-ink3" strokeWidth={1.8} />
-        </div>
-        <div className="mt-2 flex items-center gap-1.5 rounded-md border border-folk-line bg-folk-card px-2 py-1.5">
-          <Search className="h-3.5 w-3.5 text-folk-ink3" strokeWidth={1.8} />
-          <span className="flex-1 text-[12.5px] text-folk-ink4">{t("nav.searchPlaceholder")}</span>
-          <kbd className="rounded-[3px] bg-folk-bg px-1.5 py-px font-mono text-[10px] text-folk-ink3">⌘K</kbd>
-        </div>
+          <span className={collapsed ? "sr-only" : "min-w-0"}>
+            <span className="block truncate text-[15px] font-bold tracking-tight">{company.company_name}</span>
+            <span className="block text-xs text-folk-ink3">{t("nav.workspace")}</span>
+          </span>
+        </Link>
+        <button
+          type="button"
+          onClick={onSearch}
+          aria-haspopup="dialog"
+          aria-label={t("nav.mobile.search")}
+          title={t("nav.mobile.search")}
+          className="mt-3 flex min-h-9 w-full items-center justify-center gap-2 rounded-lg border border-folk-line bg-folk-bg px-2 text-folk-ink3 hover:border-folk-mint"
+        >
+          <Search className="h-4 w-4 shrink-0" aria-hidden />
+          {!collapsed && <>
+            <span className="flex-1 truncate text-left text-xs">{t("nav.searchPlaceholder")}</span>
+            <kbd className="rounded border border-folk-line bg-folk-card px-1 font-mono text-[10px]">{/Mac/.test(navigator.platform) ? "⌘K" : "Ctrl K"}</kbd>
+          </>}
+        </button>
       </div>
-
-      {/* Quick links */}
-      {quickLinks.length > 0 && (
-        <div className="px-2 pt-2.5 pb-1">
-          {quickLinks.map((item) => {
-            const active = isActive(item.url);
-            return (
-              <Link
-                key={item.url}
-                to={item.url}
-                className={`flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[15px] transition-colors ${
-                  active ? "bg-folk-card font-semibold text-folk-ink shadow-[0_1px_2px_rgba(24,24,26,0.03)]" : "text-folk-ink2 hover:bg-folk-bg-warm"
-                }`}
-              >
-                <item.icon className="h-4 w-4 shrink-0 text-folk-ink3" strokeWidth={1.8} aria-hidden="true" />
-                <span className="flex-1 truncate">{t(item.titleKey)}</span>
-                {item.badge ? (
-                  <span className="font-mono text-[13px] text-folk-ink3">{item.badge}</span>
-                ) : null}
-              </Link>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Grouped nav */}
-      <div className="flex-1 overflow-y-auto px-2 pb-2">
-        {groups.map((group) => (
-          <div key={group.id} className="mt-3">
-            <div className="flex items-center justify-between px-2.5 pb-1.5 pt-0.5">
-              <span className="text-[13px] font-semibold uppercase tracking-wider text-folk-ink3">{t(group.labelKey)}</span>
-            </div>
-            {group.items.map((item) => {
-              const active = isActive(item.url);
-              return (
-                <Link
-                  key={item.url}
-                  to={item.url}
-                  className={`flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[15px] transition-colors ${
-                    active
-                      ? "border border-folk-line bg-folk-card font-semibold text-folk-ink"
-                      : "border border-transparent text-folk-ink2 hover:bg-folk-bg-warm"
-                  }`}
-                >
-                  <item.icon className="h-4 w-4 shrink-0 text-folk-ink3" strokeWidth={1.8} aria-hidden="true" />
-                  <span className="flex-1 truncate">{t(item.titleKey)}</span>
-                  {item.badge ? (
-                    <span className="font-mono text-[13px] text-folk-ink3">{item.badge}</span>
-                  ) : null}
-                </Link>
-              );
-            })}
+      <nav aria-label={t("nav.menu")} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-2">
+        <div className="space-y-0.5">{quickLinks.map(renderItem)}</div>
+        {groups.map(group => (
+          <div key={group.id} className="space-y-0.5 border-t border-folk-line-soft pt-2">
+            <h2 className={collapsed ? "sr-only" : "px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-[0.1em] text-folk-ink3"}>{t(group.labelKey)}</h2>
+            {group.items.map(renderItem)}
           </div>
         ))}
-      </div>
-
-      {/* Profile footer */}
-      <div className="flex items-center gap-2 border-t border-folk-line px-2.5 py-2">
-        <div className="grid h-[26px] w-[26px] place-items-center rounded-full bg-folk-coral text-[13px] font-bold text-white">
-          {userInitials}
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-[12.5px] font-semibold leading-tight text-folk-ink">{userName}</div>
-          <div className="truncate text-[13px] text-folk-ink3">{userEmail}</div>
-        </div>
-        <button
-          onClick={onSignOut}
-          title={t("nav.logout")}
-          className="grid h-7 w-7 place-items-center rounded-md text-folk-ink3 hover:bg-folk-bg-warm hover:text-folk-ink"
-        >
-          <MoreHorizontal className="h-4 w-4" />
+      </nav>
+      <div className="flex items-center justify-center gap-2 border-t border-folk-line p-3">
+        {!collapsed && <>
+          <span className="grid h-8 w-8 place-items-center rounded-full bg-folk-mint-bg text-xs font-bold text-folk-mint">{userName.slice(0, 2).toUpperCase()}</span>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-sm font-semibold">{userName}</div>
+            <div className="truncate text-xs text-folk-ink3">{user.email}</div>
+          </div>
+        </>}
+        <button type="button" onClick={onSignOut} title={t("nav.logout")} aria-label={t("nav.logout")}
+          className="grid h-9 w-9 place-items-center rounded-lg text-folk-ink3 hover:bg-folk-bg-warm hover:text-folk-ink">
+          <LogOut className="h-4 w-4" />
         </button>
       </div>
     </aside>
@@ -237,6 +205,7 @@ const FirmaLayout = ({ children }: FirmaLayoutProps) => {
   const company = activeCompany as Company | null;
   const [besichtigungUploadedCount, setBesichtigungUploadedCount] = useState(0);
   const [inboundReviewCount, setInboundReviewCount] = useState(0);
+  const [collapsed, setCollapsed] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
 
@@ -463,7 +432,7 @@ const FirmaLayout = ({ children }: FirmaLayoutProps) => {
     };
     root.addEventListener("mouseover", onOver);
     return () => root.removeEventListener("mouseover", onOver);
-  }, [handlePrefetch]);
+  }, [handlePrefetch, companyLoading, isLoading, company, user]);
 
   // Loading
   if (isLoading || companyLoading) return (
@@ -503,14 +472,8 @@ const FirmaLayout = ({ children }: FirmaLayoutProps) => {
   // reachable by URL, so the header must still be able to name the page. (Previously
   // this mixed the *filtered* quick links with the *unfiltered* groups, so the two
   // halves of the same lookup disagreed.)
-  const allItems = [...FIRMA_QUICK_LINKS, ...FIRMA_NAV_GROUPS.flatMap(g => g.items)];
-  const currentItem =
-    allItems.find(i => i.url === location.pathname) ??
-    // Detail routes carry no nav entry. The Wiki has one per article, and falling
-    // through to "Übersicht" on every article page is worse than this special case.
-    (location.pathname.startsWith("/firma/hilfe")
-      ? allItems.find(i => i.url === "/firma/hilfe")
-      : undefined);
+  const activeUrl = findActiveTabUrl(location.pathname, FIRMA_NAV_ITEMS.map(item => item.url));
+  const currentItem = FIRMA_NAV_ITEMS.find(item => item.url === activeUrl);
   const pageTitle = t(currentItem?.titleKey ?? "nav.overview");
   const PageIcon = currentItem?.icon ?? FIRMA_FALLBACK_ICON;
 
@@ -519,9 +482,12 @@ const FirmaLayout = ({ children }: FirmaLayoutProps) => {
       {/* Sidebar (desktop) */}
       {/* shell-tablet: 820px — dieselbe Grenze wie useBreakpoint. Mit md: (768px)
           widersprächen sich Darstellung und Verhalten im Band dazwischen. */}
-      <div ref={sidebarRef} className="hidden shell-tablet:block print:hidden">
+      <div ref={sidebarRef} className="sticky top-0 hidden h-dvh shrink-0 shell-tablet:block print:hidden">
         <FirmaSidebar
           company={company}
+          activeUrl={activeUrl}
+          collapsed={collapsed}
+          onSearch={() => setSearchOpen(true)}
           user={user}
           groups={filteredGroups}
           quickLinks={quickLinks}
@@ -531,7 +497,18 @@ const FirmaLayout = ({ children }: FirmaLayoutProps) => {
 
       {/* Main column */}
       <main className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 items-center gap-2 border-b border-folk-line bg-folk-bg px-3 sm:px-7 print:hidden">
+        <header className="flex min-h-16 items-center gap-1 border-b border-folk-line bg-folk-card px-2 sm:gap-2 sm:px-5 print:hidden">
+          <button
+            type="button"
+            aria-expanded={!collapsed}
+            aria-controls="firma-sidebar"
+            aria-label={t("nav.menu")}
+            title={t("nav.menu")}
+            onClick={() => setCollapsed(value => !value)}
+            className="hidden h-9 w-9 shrink-0 place-items-center rounded-lg text-folk-ink2 hover:bg-folk-bg-warm shell-tablet:grid"
+          >
+            <PanelLeft className="h-[18px] w-[18px]" aria-hidden />
+          </button>
           {/* Der Hamburger ist entfallen: unter 820px navigiert die Tab-Leiste.
               An seine Stelle tritt die Suche — Sprachumschalter, Hilfe und
               Benachrichtigungen bleiben rechts stehen, sie sind auf dem Telefon
@@ -546,7 +523,7 @@ const FirmaLayout = ({ children }: FirmaLayoutProps) => {
 
           {/* Breadcrumb + title */}
           <div className="flex min-w-0 flex-1 items-center gap-2">
-            <span className="hidden truncate text-[14px] text-folk-ink3 sm:inline">
+            <span className="hidden max-w-[15vw] truncate text-sm text-folk-ink3 xl:inline">
               {company.company_name} <span className="mx-1.5 text-folk-ink4">/</span>
             </span>
             <PageIcon className="h-[18px] w-[18px] shrink-0 text-folk-ink2" strokeWidth={1.8} aria-hidden="true" />
@@ -649,7 +626,9 @@ const FirmaLayout = ({ children }: FirmaLayoutProps) => {
 
       {/* Mobile Shell — jeweils selbst auf shell-tablet:hidden gestellt. */}
       <BottomTabBar onOpenMore={() => setMoreOpen(true)} />
-      <Fab onClick={() => navigate("/firma/anfragen")} />
+      {location.pathname !== "/firma" && location.pathname !== "/firma/manual-import" && MODULES.manualImport && (
+        <Fab onClick={() => navigate("/firma/manual-import")} />
+      )}
       <MoreSheet open={moreOpen} onOpenChange={setMoreOpen} />
       <CommandPalette open={searchOpen} onOpenChange={setSearchOpen} />
     </div>

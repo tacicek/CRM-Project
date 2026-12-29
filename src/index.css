@@ -80,29 +80,28 @@
      * Deckkraft-Modifikator (`bg-folk-coral/30`, `text-folk-ink/40`) still
      * wirkungslos. Beim Aendern eines Wertes: Kanalform beibehalten.
      *
-     * Diese Hellwerte sind exakt die vorherigen Hex-Literale aus
-     * tailwind.config.ts — das Hell-Erscheinungsbild aendert sich nicht.
+     * Offerio light surfaces and text. Keep the neutral dark palette below.
      * ------------------------------------------------------------------ */
-    --folk-bg: 251 250 247;
-    --folk-bg-warm: 247 245 239;
-    --folk-sidebar: 243 241 234;
-    --folk-sidebar-hi: 235 231 220;
+    --folk-bg: 246 248 247;
+    --folk-bg-warm: 238 241 240;
+    --folk-sidebar: 255 255 255;
+    --folk-sidebar-hi: 233 243 239;
     --folk-card: 255 255 255;
-    --folk-ink: 24 24 26;
-    --folk-ink2: 60 60 63;
-    --folk-ink3: 115 112 115;
-    --folk-ink4: 165 163 161;
-    --folk-ink5: 199 197 192;
-    --folk-line: 235 233 226;
-    --folk-line-soft: 242 240 232;
-    --folk-line-hard: 218 215 205;
+    --folk-ink: 14 23 19;
+    --folk-ink2: 61 74 68;
+    --folk-ink3: 84 101 93;
+    --folk-ink4: 97 113 105;
+    --folk-ink5: 183 194 188;
+    --folk-line: 228 232 230;
+    --folk-line-soft: 238 241 240;
+    --folk-line-hard: 207 214 209;
     --folk-coral: 248 117 87;
     --folk-coral-lite: 252 229 222;
     --folk-coral-bg: 255 241 236;
     --folk-violet: 110 91 216;
     --folk-violet-bg: 242 238 253;
-    --folk-mint: 66 166 120;
-    --folk-mint-bg: 235 246 240;
+    --folk-mint: 19 117 92;
+    --folk-mint-bg: 233 243 239;
     --folk-lemon: 212 165 10;
     --folk-lemon-bg: 251 244 217;
     --folk-sky: 58 130 186;

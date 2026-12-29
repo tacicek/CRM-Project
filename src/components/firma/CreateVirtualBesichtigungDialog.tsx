@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Loader2, Camera, Copy, Check, ExternalLink, Send } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import type { Locale } from "@/i18n/locale";
 import { documentI18nFor } from "@/i18n/documentLocale";
 import { useI18n, useT } from "@/i18n/useI18n";
 
@@ -22,6 +23,7 @@ interface CreateVirtualBesichtigungDialogProps {
   companyId: string;
   // Optional pre-fill data
   leadId?: string;
+  customerLanguage?: Locale;
   offerId?: string;
   customerName?: string;
   customerEmail?: string;
@@ -36,6 +38,7 @@ export function CreateVirtualBesichtigungDialog({
   onOpenChange,
   companyId,
   leadId,
+  customerLanguage,
   offerId,
   customerName = "",
   customerEmail = "",
@@ -170,12 +173,8 @@ export function CreateVirtualBesichtigungDialog({
   const handleSendEmail = () => {
     if (!createdUrl || !email) return;
 
-    // CUSTOMER-facing draft → DOCUMENT locale, not the dashboard locale. The customer has no
-    // row (and therefore no `language`) at this point — the dialog creates the very first
-    // record for them — so the company default applies, exactly as resolveDocumentLocale()
-    // does for a row without a language. Reading useT() here would leak a French operator's
-    // personal UI override into a German customer's mail.
-    const { t: tDoc } = documentI18nFor(companyLocale);
+    // A standalone inspection has no lead to supply a document language.
+    const { t: tDoc } = documentI18nFor(customerLanguage ?? companyLocale);
 
     const subject = encodeURIComponent(tDoc("calendar.virtualCreate.mail.subject"));
     const body = encodeURIComponent(

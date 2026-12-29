@@ -654,7 +654,7 @@ export default function FirmaLeistungskatalog() {
               {t("catalog.subtitle")}
             </p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
               onClick={() => setTranslationOpen(true)}
@@ -734,7 +734,7 @@ export default function FirmaLeistungskatalog() {
 
         {/* Service Type Tabs */}
         <Tabs value={selectedServiceType} onValueChange={setSelectedServiceType}>
-          <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
+          <div className="overflow-x-auto -mx-3 px-3 sm:mx-0 sm:px-0">
             <TabsList className="inline-flex w-max sm:flex-wrap sm:w-auto h-auto gap-1 p-1.5 bg-muted/50">
               {SERVICE_TYPES.map((type) => {
                 const count = services.filter(s => s.service_type === type.value).length;

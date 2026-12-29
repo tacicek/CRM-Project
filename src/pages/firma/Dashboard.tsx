@@ -3,6 +3,8 @@ import { Button } from "@/components/ui/button";
 import {
   ArrowRight,
   Calendar,
+  Truck,
+  Search,
   Phone,
   CalendarCheck,
   ChevronRight,
@@ -47,10 +49,17 @@ const MATCHES: Record<VorgangFilter, (status: WorkItemStatus) => boolean> = {
   gewonnen: (status) => status === "gewonnen",
 };
 
+const appointmentIcons: Record<string, typeof Calendar> = {
+  service: Truck,
+  besichtigung: Search,
+  follow_up: Phone,
+};
+
 interface TodayAppointment {
   id: string;
   title: string;
-  appointment_date: string;
+  start_time: string;
+  all_day: boolean | null;
   appointment_type: string;
 }
 
@@ -74,12 +83,6 @@ const formatWeekdayLong = (date: Date, locale: Locale): string =>
     weekday: "long",
     day: "2-digit",
     month: "long",
-  }).format(date);
-
-const formatClockTime = (date: Date, locale: Locale): string =>
-  new Intl.DateTimeFormat(LOCALE_TAGS[locale], {
-    hour: "2-digit",
-    minute: "2-digit",
   }).format(date);
 
 const FirmaDashboard = () => {
@@ -126,10 +129,7 @@ const FirmaDashboard = () => {
 
       try {
 
-        const todayStart = new Date();
-        todayStart.setHours(0, 0, 0, 0);
-        const todayEnd = new Date();
-        todayEnd.setHours(23, 59, 59, 999);
+        const todayDate = format(new Date(), "yyyy-MM-dd");
 
         const [
           { data: besichtigungNotifications },
@@ -154,12 +154,12 @@ const FirmaDashboard = () => {
 
           supabase
             .from("appointments")
-            .select("id, title, appointment_date, appointment_type")
+            .select("id, title, start_time, all_day, appointment_type")
             .eq("company_id", companyId)
-            .gte("appointment_date", format(todayStart, "yyyy-MM-dd"))
-            .lte("appointment_date", format(todayEnd, "yyyy-MM-dd"))
+            .eq("appointment_date", todayDate)
             .neq("status", "cancelled")
-            .order("appointment_date", { ascending: true })
+            .order("all_day", { ascending: false, nullsFirst: false })
+            .order("start_time", { ascending: true })
             .limit(8),
         ]);
 
@@ -196,7 +196,7 @@ const FirmaDashboard = () => {
         setBesichtigungRequests(pendingBesichtigungen);
 
         if (todayAppts) {
-          setTodayAppointments(todayAppts as TodayAppointment[]);
+          setTodayAppointments(todayAppts);
         }
 
 
@@ -283,16 +283,12 @@ const FirmaDashboard = () => {
             {today} · <span className="font-mono">{totalOpen}</span> {t("dashboard.open")}
           </span>
           <div className="ml-auto flex shrink-0 gap-2">
-            <Link to="/firma/anfragen">
-              <Button className="h-9 gap-1.5 rounded-lg bg-folk-ink px-3.5 text-[13.5px] font-semibold text-folk-bg hover:bg-folk-ink2 shell-tablet:text-[15px]">
-                <span className="text-[14px] leading-none">+</span> {t("dashboard.action.newLead")}
-              </Button>
-            </Link>
-            <Link to="/firma/offerten" className="hidden shell-tablet:block">
-              <Button variant="outline" className="h-9 rounded-lg border-folk-line bg-folk-card px-3 text-[15px] font-medium text-folk-ink2 hover:bg-folk-bg-warm">
-                {t("nav.offerten")}
-              </Button>
-            </Link>
+            <Button asChild className="h-9 rounded-lg bg-folk-mint px-3.5 text-sm font-semibold text-folk-bg hover:bg-folk-mint/90">
+              <Link to="/firma/manual-import"><span aria-hidden>+</span> {t("dashboard.action.newLead")}</Link>
+            </Button>
+            <Button asChild variant="outline" className="hidden h-9 rounded-lg border-folk-line bg-folk-card text-folk-ink2 hover:bg-folk-bg-warm shell-tablet:inline-flex">
+              <Link to="/firma/offerten">{t("nav.offerten")}</Link>
+            </Button>
           </div>
           <p className="hidden w-full text-[15px] text-folk-ink2 shell-tablet:block">
             {t("dashboard.subtitle")}
@@ -327,7 +323,7 @@ const FirmaDashboard = () => {
         {todayAppointments.length > 0 && (
           <section className="rounded-xl border border-folk-line bg-folk-card p-5 md:p-6">
             <div className="mb-4 flex items-center gap-3">
-              <span className="text-2xl leading-none">📅</span>
+              <Calendar className="h-5 w-5 text-folk-mint" aria-hidden />
               <div>
                 <h2 className="text-[15px] font-semibold tracking-tight text-folk-ink">{t("dashboard.today.title")}</h2>
                 <p className="text-[11.5px] text-folk-ink3">
@@ -338,22 +334,16 @@ const FirmaDashboard = () => {
             </div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {todayAppointments.map((appt) => {
-                const apptTime = appt.appointment_date
-                  ? formatClockTime(new Date(appt.appointment_date), locale)
-                  : "";
-                const typeEmoji: Record<string, string> = {
-                  service: "🚚",
-                  besichtigung: "🔎",
-                  follow_up: "📞",
-                };
+                const apptTime = appt.all_day ? t("calendar.modal.allDay") : appt.start_time.slice(0, 5);
+                const AppointmentIcon = appointmentIcons[appt.appointment_type] ?? Calendar;
                 return (
                   <Link
                     key={appt.id}
-                    to="/firma/kalender"
+                    to={`/firma/kalender?appointment=${appt.id}`}
                     className="group flex items-center gap-3 rounded-lg border border-folk-line bg-folk-bg-warm p-3 transition-colors hover:border-folk-ink5 hover:bg-folk-bg"
                   >
-                    <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-folk-card text-[16px]">
-                      {typeEmoji[appt.appointment_type] ?? "🗓️"}
+                    <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-folk-card">
+                      <AppointmentIcon className="h-[18px] w-[18px] text-folk-mint" aria-hidden />
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[15px] font-semibold text-folk-ink">{appt.title}</p>
@@ -375,7 +365,7 @@ const FirmaDashboard = () => {
         {besichtigungRequests.length > 0 && (
           <section className="rounded-xl border border-folk-line bg-folk-card p-5 md:p-6">
             <div className="mb-4 flex items-center gap-3">
-              <span className="text-2xl leading-none">🔎</span>
+              <Search className="h-5 w-5 text-folk-mint" aria-hidden />
               <div>
                 <h2 className="text-[15px] font-semibold tracking-tight text-folk-ink">{t("dashboard.besichtigung.title")}</h2>
                 <p className="text-[11.5px] text-folk-ink3">{t("dashboard.besichtigung.subtitle")}</p>

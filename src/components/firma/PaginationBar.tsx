@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { PAGE_SIZE_OPTIONS, type PageSizeOption } from "@/lib/pageSize";
 import { useT } from "@/i18n/useI18n";
 
 /**
@@ -12,9 +13,6 @@ import { useT } from "@/i18n/useI18n";
  * Die Leiste selbst kennt den Unterschied nicht; sie bekommt `total`, `page`
  * und `pageSize` und sagt Bescheid, wenn sich etwas aendert.
  */
-
-const PAGE_SIZE_OPTIONS = [10, 25, 50, 100] as const;
-type PageSizeOption = typeof PAGE_SIZE_OPTIONS[number];
 
 interface PaginationBarProps {
   total: number;
@@ -97,5 +95,4 @@ const PaginationBar = ({ total, page, pageSize, onPageChange, onPageSizeChange }
   );
 };
 
-export { PAGE_SIZE_OPTIONS, PaginationBar };
-export type { PageSizeOption };
+export { PaginationBar };

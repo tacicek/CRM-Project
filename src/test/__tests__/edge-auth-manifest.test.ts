@@ -35,7 +35,8 @@ const melde = (verstoesse: string[]) => expect(verstoesse).toEqual([]);
 
 describe("Grundlage", () => {
   it("das Manifest nennt die Aufnahme, gegen die es gilt", () => {
-    expect(manifest.capture_generation).toBe(aufnahme.slice(aufnahme.indexOf("ops/production-truth")));
+    const path = aufnahme.replace(/\\/g, "/");
+    expect(manifest.capture_generation).toBe(path.slice(path.indexOf("ops/production-truth")));
   });
 
   it("das Gateway ist gemessen KEINE Schranke", () => {

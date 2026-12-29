@@ -33,10 +33,15 @@ export const findActiveTabUrl = (
   pathname: string,
   tabUrls: readonly string[],
 ): string | null => {
+  // Standalone editor / import routes belong to the same sidebar and phone
+  // sections as their list. Match complete segments, never a partial name.
+  const section = pathname.replace(/\/+$/, "")
+    .replace(/^\/firma\/(offerte-bearbeiten|nachtrag)(?=\/|$)/, "/firma/offerten")
+    .replace(/^\/firma\/manual-import$/, "/firma/anfragen");
   const matches = tabUrls.filter((url) =>
     url === "/firma"
-      ? pathname === "/firma"
-      : pathname === url || pathname.startsWith(`${url}/`),
+      ? section === "/firma"
+      : section === url || section.startsWith(`${url}/`),
   );
   if (matches.length === 0) return null;
   return matches.reduce((longest, url) => (url.length > longest.length ? url : longest));

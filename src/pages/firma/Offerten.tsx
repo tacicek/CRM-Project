@@ -47,7 +47,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { useNavigate } from "react-router-dom";
 import { getOfferStatusLabel, getServiceLabel } from "@/i18n/domain";
 import { useI18n, useT } from "@/i18n/useI18n";
-import { PaginationBar, PAGE_SIZE_OPTIONS, type PageSizeOption } from "@/components/firma/PaginationBar";
+import { PaginationBar } from "@/components/firma/PaginationBar";
+import { PAGE_SIZE_OPTIONS, type PageSizeOption } from "@/lib/pageSize";
 import { LOCALES, LOCALE_NAMES, toLocale, type Locale } from "@/i18n/locale";
 import { formatCurrency, formatDate } from "@/i18n/format";
 import { sendOffer } from "@/lib/sendOffer";
@@ -267,6 +268,7 @@ const FirmaOfferten = () => {
     const params = new URLSearchParams({
       newAppointment: "true",
       leadId: offer.lead_id,
+      offerId: offer.id,
       type: "service",
       title: offer.title ?? "",
     });

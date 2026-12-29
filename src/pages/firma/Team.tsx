@@ -381,16 +381,16 @@ const TeamPage = () => {
           </div>
 
           {/* KPI tiles */}
-          <div className="grid grid-cols-3 gap-3 md:gap-4">
+          <div className="grid grid-cols-3 gap-2 md:gap-4">
             {[
               { emoji: '👤', label: 'Mitarbeiter', value: teamMembers.length },
               { emoji: '🚚', label: 'Fahrzeuge',   value: vehicles.length },
               { emoji: '🧰', label: 'Ausrüstung',  value: equipment.length },
             ].map((tile) => (
-              <div key={tile.label} className="rounded-xl border border-folk-line bg-folk-card p-4 md:p-5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[13px] font-semibold uppercase tracking-wider text-folk-ink3">{tile.label}</span>
-                  <span className="text-xl leading-none">{tile.emoji}</span>
+              <div key={tile.label} className="min-w-0 rounded-xl border border-folk-line bg-folk-card p-2.5 md:p-5">
+                <div className="flex flex-col-reverse gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+                  <span className="text-xs font-semibold text-folk-ink3 [overflow-wrap:anywhere] sm:uppercase sm:tracking-wider">{tile.label}</span>
+                  <span className="text-xl leading-none" aria-hidden="true">{tile.emoji}</span>
                 </div>
                 <div className="mt-3 font-sans text-3xl font-bold tracking-tight text-folk-ink">{tile.value}</div>
               </div>

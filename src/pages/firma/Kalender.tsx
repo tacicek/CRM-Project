@@ -208,11 +208,12 @@ const KalenderPage = () => {
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [_loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<"calendar" | "team">("calendar");
+  const [initialOfferId, setInitialOfferId] = useState<string | null>(null);
   const [initialLeadId, setInitialLeadId] = useState<string | null>(null);
 
   const [view, setView] = useState<View>(Views.MONTH);
   const [currentDate, setCurrentDate] = useState(new Date());
-  const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
+  const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingAppointment, setEditingAppointment] = useState<Appointment | null>(null);
   const [modalInitialDate, setModalInitialDate] = useState<Date | null>(null);
@@ -227,6 +228,14 @@ const KalenderPage = () => {
     teamMemberIds: [] as string[],
   });
 
+  const closeAppointmentModal = () => {
+    setIsModalOpen(false);
+    setInitialLeadId(null);
+    setInitialOfferId(null);
+    setModalInitialType(null);
+    setModalInitialTitle(null);
+  };
+
   // Handle URL parameters for creating appointment from lead
   useEffect(() => {
     const newAppointment = searchParams.get("newAppointment");
@@ -234,6 +243,7 @@ const KalenderPage = () => {
 
     if (newAppointment === "true" && companyId) {
       setInitialLeadId(leadId);
+      setInitialOfferId(searchParams.get("offerId"));
       // Offer/auftrag origin passes type=service — an accepted offer is past the
       // Besichtigung stage, so the calendar entry must not default to 'besichtigung'.
       setModalInitialType(searchParams.get("type"));
@@ -243,7 +253,7 @@ const KalenderPage = () => {
       setIsModalOpen(true);
 
       // Clear URL parameters
-      setSearchParams({});
+      setSearchParams({}, { replace: true });
     }
   }, [searchParams, companyId, setSearchParams]);
 
@@ -418,6 +428,34 @@ const KalenderPage = () => {
       });
   }, [appointments, filters, teamMembers]);
 
+  // An explicit link can point outside the current window or status filters.
+  // Fetch only that company's record without changing the user's filters.
+  useEffect(() => {
+    const requestedId = searchParams.get("appointment");
+    if (!requestedId || !companyId || searchParams.get("newAppointment") === "true") return;
+    let cancelled = false;
+    const openAppointment = async () => {
+      const { data, error } = await supabase.from("appointments")
+        .select(APPOINTMENT_SPALTEN)
+        .eq("company_id", companyId)
+        .eq("id", requestedId)
+        .single();
+      if (cancelled) return;
+      if (error) {
+        toast.error(t("calendar.toast.loadFailed"));
+      } else {
+        setCurrentDate(new Date(data.appointment_date + "T12:00:00"));
+        setActiveTab("calendar");
+        setSelectedAppointment(data as Appointment);
+      }
+      const next = new URLSearchParams(searchParams);
+      next.delete("appointment");
+      setSearchParams(next, { replace: true });
+    };
+    void openAppointment();
+    return () => { cancelled = true; };
+  }, [companyId, searchParams, setSearchParams, t]);
+
   const eventStyleGetter = useCallback((event: CalendarEvent) => {
     const { type, status, teamMembers: eventTeam } = event.resource;
     const colors = typeColors[type] || typeColors.meeting;
@@ -452,9 +490,9 @@ const KalenderPage = () => {
     };
   }, []);
 
-  // Handle drag and drop - optimistic update + rollback on error
-  const handleEventDrop = useCallback(
-    async ({ event, start, end }: EventInteractionArgs<CalendarEvent>) => {
+  // Drag and resize share the same optimistic update, counters and rollback.
+  const changeEventTime = useCallback(
+    async ({ event, start, end }: EventInteractionArgs<CalendarEvent>, action: "move" | "resize") => {
       const appointment = event.resource.appointment;
       const originalDate = appointment.appointment_date;
       const originalStartTime = appointment.start_time;
@@ -481,12 +519,19 @@ const KalenderPage = () => {
             start_time: newStartTime,
             end_time: newEndTime,
           })
-          .eq("id", appointment.id);
+          .eq("company_id", appointment.company_id)
+          .eq("id", appointment.id)
+          .select("id")
+          .single();
 
         if (error) throw error;
-        toast.success(t("calendar.toast.moved"));
+        if (newDate !== originalDate) void fetchKennzahlen();
+        setSelectedAppointment(current => current?.id === appointment.id
+          ? { ...current, appointment_date: newDate, start_time: newStartTime, end_time: newEndTime }
+          : current);
+        toast.success(t(action === "move" ? "calendar.toast.moved" : "calendar.toast.durationChanged"));
       } catch (e) {
-        console.error("Error moving appointment:", e);
+        console.error("Error changing appointment time:", e);
         setAppointments((prev) =>
           prev.map((apt) =>
             apt.id === appointment.id
@@ -494,68 +539,29 @@ const KalenderPage = () => {
               : apt
           )
         );
-        toast.error(t("calendar.toast.moveFailed"));
+        toast.error(t(action === "move" ? "calendar.toast.moveFailed" : "calendar.toast.durationFailed"));
       }
     },
-    [t]
+    [fetchKennzahlen, t]
   );
 
-  // Handle resize - optimistic update + rollback, appointment_date when date changes
+  const handleEventDrop = useCallback(
+    (args: EventInteractionArgs<CalendarEvent>) => changeEventTime(args, "move"),
+    [changeEventTime]
+  );
   const handleEventResize = useCallback(
-    async ({ event, start, end }: EventInteractionArgs<CalendarEvent>) => {
-      const appointment = event.resource.appointment;
-      const originalDate = appointment.appointment_date;
-      const originalStartTime = appointment.start_time;
-      const originalEndTime = appointment.end_time;
-
-      const newDate = format(start as Date, "yyyy-MM-dd");
-      const newStartTime = format(start as Date, "HH:mm:ss");
-      const newEndTime = format(end as Date, "HH:mm:ss");
-
-      // Optimistic update
-      setAppointments((prev) =>
-        prev.map((apt) =>
-          apt.id === appointment.id
-            ? { ...apt, appointment_date: newDate, start_time: newStartTime, end_time: newEndTime }
-            : apt
-        )
-      );
-
-      try {
-        const { error } = await supabase
-          .from("appointments")
-          .update({
-            appointment_date: newDate,
-            start_time: newStartTime,
-            end_time: newEndTime,
-          })
-          .eq("id", appointment.id);
-
-        if (error) throw error;
-        toast.success(t("calendar.toast.durationChanged"));
-      } catch (e) {
-        console.error("Error resizing appointment:", e);
-        setAppointments((prev) =>
-          prev.map((apt) =>
-            apt.id === appointment.id
-              ? { ...apt, appointment_date: originalDate, start_time: originalStartTime, end_time: originalEndTime }
-              : apt
-          )
-        );
-        toast.error(t("calendar.toast.durationFailed"));
-      }
-    },
-    [t]
+    (args: EventInteractionArgs<CalendarEvent>) => changeEventTime(args, "resize"),
+    [changeEventTime]
   );
 
   const handleSelectEvent = useCallback((event: CalendarEvent) => {
-    setSelectedEvent(event);
+    setSelectedAppointment(event.resource.appointment);
   }, []);
 
   // Left click on slot - show day's appointments in sidebar
   const handleSelectSlot = useCallback(({ start }: { start: Date }) => {
     setSelectedDate(start);
-    setSelectedEvent(null); // Clear selected event to show day view
+    setSelectedAppointment(null); // Clear selected event to show day view
   }, []);
 
   // Right click context menu handler
@@ -599,7 +605,7 @@ const KalenderPage = () => {
       });
   }, [selectedDate, appointments, filters]);
 
-  const calendarSidePanelOpen = Boolean(selectedEvent || selectedDate);
+  const calendarSidePanelOpen = Boolean(selectedAppointment || selectedDate);
 
   const handleNavigate = (newDate: Date) => {
     setCurrentDate(newDate);
@@ -622,7 +628,7 @@ const KalenderPage = () => {
     setEditingAppointment(appointment);
     setModalInitialDate(null);
     setIsModalOpen(true);
-    setSelectedEvent(null);
+    setSelectedAppointment(null);
   };
 
   const handleConfirmAppointment = async (id: string) => {
@@ -639,7 +645,7 @@ const KalenderPage = () => {
       if (error) throw error;
       toast.success(t("calendar.toast.confirmed"));
       neuLaden();
-      setSelectedEvent(null);
+      setSelectedAppointment(null);
     } catch (e) {
       console.error("Error confirming appointment:", e);
       toast.error(t("calendar.toast.confirmFailed"));
@@ -668,7 +674,7 @@ const KalenderPage = () => {
       if (error) throw error;
       toast.success(isSeries ? t("calendar.toast.seriesCancelled") : t("calendar.toast.cancelled"));
       neuLaden();
-      setSelectedEvent(null);
+      setSelectedAppointment(null);
     } catch (e) {
       console.error("Error cancelling appointment:", e);
       toast.error(t("calendar.toast.cancelFailed"));
@@ -688,7 +694,7 @@ const KalenderPage = () => {
       if (error) throw error;
       toast.success(t("calendar.toast.completed"));
       neuLaden();
-      setSelectedEvent(null);
+      setSelectedAppointment(null);
     } catch (e) {
       console.error("Error completing appointment:", e);
       toast.error(t("calendar.toast.completeFailed"));
@@ -943,23 +949,7 @@ const KalenderPage = () => {
               onAppointmentClick={(appointmentId) => {
                 const apt = appointments.find(a => a.id === appointmentId);
                 if (apt) {
-                  const startDate = new Date(`${apt.appointment_date}T${apt.start_time}`);
-                  const endDate = new Date(`${apt.appointment_date}T${apt.end_time}`);
-                  const assignedMembers = teamMembers.filter(tm =>
-                    apt.assigned_team_member_ids?.includes(tm.id)
-                  );
-                  setSelectedEvent({
-                    id: apt.id,
-                    title: apt.title,
-                    start: startDate,
-                    end: endDate,
-                    resource: {
-                      appointment: apt,
-                      type: apt.appointment_type,
-                      status: apt.status,
-                      teamMembers: assignedMembers,
-                    },
-                  });
+                  setSelectedAppointment(apt);
                   setActiveTab("calendar");
                 }
               }}
@@ -1121,15 +1111,15 @@ const KalenderPage = () => {
               {/* Detail sidebar: Tag- oder Terminauswahl */}
               {calendarSidePanelOpen && (
               <div className="lg:col-span-1 order-1 lg:order-2 lg:h-full min-w-0">
-                {selectedEvent ? (
+                {selectedAppointment ? (
                   <AppointmentDetailCard
-                    appointment={selectedEvent.resource.appointment}
+                    appointment={selectedAppointment}
                     teamMembers={teamMembers}
-                    onClose={() => setSelectedEvent(null)}
-                    onEdit={() => handleEditAppointment(selectedEvent.resource.appointment)}
-                    onConfirm={() => handleConfirmAppointment(selectedEvent.id)}
-                    onCancel={(scope) => handleCancelAppointment(selectedEvent.id, scope)}
-                    onComplete={() => handleCompleteAppointment(selectedEvent.id)}
+                    onClose={() => setSelectedAppointment(null)}
+                    onEdit={() => handleEditAppointment(selectedAppointment)}
+                    onConfirm={() => handleConfirmAppointment(selectedAppointment.id)}
+                    onCancel={(scope) => handleCancelAppointment(selectedAppointment.id, scope)}
+                    onComplete={() => handleCompleteAppointment(selectedAppointment.id)}
                   />
                 ) : selectedDate ? (
                   /* Selected Day's Appointments */
@@ -1185,25 +1175,7 @@ const KalenderPage = () => {
                             return (
                               <div
                                 key={apt.id}
-                                onClick={() => {
-                                  const startDate = new Date(`${apt.appointment_date}T${apt.start_time}`);
-                                  const endDate = new Date(`${apt.appointment_date}T${apt.end_time}`);
-                                  const assignedMembers = teamMembers.filter(tm =>
-                                    apt.assigned_team_member_ids?.includes(tm.id)
-                                  );
-                                  setSelectedEvent({
-                                    id: apt.id,
-                                    title: apt.title,
-                                    start: startDate,
-                                    end: endDate,
-                                    resource: {
-                                      appointment: apt,
-                                      type: apt.appointment_type,
-                                      status: apt.status,
-                                      teamMembers: assignedMembers,
-                                    },
-                                  });
-                                }}
+                                onClick={() => setSelectedAppointment(apt)}
                                 className="p-3 rounded-xl border border-folk-line hover:border-folk-line-hard cursor-pointer transition-all hover:shadow-md"
                                 style={{ borderLeftColor: typeInfo.bg, borderLeftWidth: '3px' }}
                               >
@@ -1278,21 +1250,17 @@ const KalenderPage = () => {
           {/* Appointment Modal */}
           <AppointmentModal
             isOpen={isModalOpen}
-            onClose={() => {
-              setIsModalOpen(false);
-              setInitialLeadId(null);
-              setModalInitialType(null);
-              setModalInitialTitle(null);
-            }}
+            onClose={closeAppointmentModal}
             appointment={editingAppointment}
             initialDate={modalInitialDate}
             companyId={companyId}
             initialLeadId={initialLeadId}
+            initialOfferId={initialOfferId}
             initialType={modalInitialType}
             initialTitle={modalInitialTitle}
             onSaved={() => {
               neuLaden();
-              setIsModalOpen(false);
+              closeAppointmentModal();
             }}
           />
         </div>

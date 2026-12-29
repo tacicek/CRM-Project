@@ -29,6 +29,8 @@ export type OfferForStatus = {
 export type WorkItem = {
   id: string;
   leadId: string;
+  offerId: string | null;
+  hasDraft: boolean;
   serviceType: string | null;
   title: string;
   from: string | null;

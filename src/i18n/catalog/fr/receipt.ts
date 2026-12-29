@@ -75,7 +75,7 @@ export const receipt: Record<keyof typeof de, string> = {
   "receipt.invalid.total": "Au moins une prestation et un total positif sont nécessaires pour émettre le reçu.",
   "receipt.invalid.signature": "La signature n’a pas pu être enregistrée. Veuillez la saisir à nouveau.",
   "receipt.sourceAdjustment": "Ajustement du prix selon le document source",
-  "receipt.sourceReconciled": "Le total convenu du mandat a été repris. Vérifiez les prestations, le rabais et les suppléments avant l’émission.",
+  "receipt.sourceReconciled": "Vérifiez les prestations, le rabais et les suppléments du mandat avant d’émettre la quittance.",
   "receipt.unsaved": "Modifications non enregistrées",
   "receipt.include": "Facturer la prestation",
   "receipt.draft": "Brouillon",

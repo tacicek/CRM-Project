@@ -1,5 +1,5 @@
 import { MoreHorizontal } from "lucide-react";
-import { NavLink, useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { FIRMA_QUICK_LINKS } from "@/config/firmaNav";
 import { MODULES } from "@/config/modules";
 import { useT } from "@/i18n/useI18n";
@@ -41,12 +41,12 @@ export const BottomTabBar = ({ onOpenMore }: { onOpenMore: () => void }) => {
       {items.map((item) => {
         const active = item.url === activeUrl;
         return (
-          <NavLink
+          <Link
             key={item.url}
             to={item.url}
             aria-current={active ? "page" : undefined}
             className={`flex min-h-[44px] flex-col items-center justify-center gap-1 pt-2 text-[9.5px] ${
-              active ? "font-bold text-folk-ink" : "font-medium text-folk-ink4"
+              active ? "font-bold text-folk-mint" : "font-medium text-folk-ink3"
             }`}
           >
             <item.icon
@@ -55,7 +55,7 @@ export const BottomTabBar = ({ onOpenMore }: { onOpenMore: () => void }) => {
               aria-hidden="true"
             />
             <span className="truncate px-0.5">{t(item.titleKey)}</span>
-          </NavLink>
+          </Link>
         );
       })}
       <button

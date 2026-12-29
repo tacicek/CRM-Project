@@ -73,7 +73,7 @@ export const receipt = {
   "receipt.invalid.total": "Zum Ausstellen ist mindestens eine Leistung mit positivem Gesamtbetrag erforderlich.",
   "receipt.invalid.signature": "Die Unterschrift konnte nicht übernommen werden. Bitte zeichnen Sie sie erneut.",
   "receipt.sourceAdjustment": "Preisabgleich gemäss Ausgangsbeleg",
-  "receipt.sourceReconciled": "Die vereinbarte Auftragssumme wurde übernommen. Prüfen Sie Leistungen, Rabatt und Zusatzleistungen vor dem Ausstellen.",
+  "receipt.sourceReconciled": "Prüfen Sie Leistungen, Rabatt und Zusatzleistungen anhand des Auftrags, bevor Sie die Quittung ausstellen.",
   "receipt.unsaved": "Nicht gespeicherte Änderungen",
   "receipt.include": "Leistung berechnen",
   "receipt.draft": "Entwurf",

@@ -139,7 +139,7 @@ const ohneKommentare = (inhalt: string): string =>
 export const findeGerateneMandantenQuellen = (): Fundstelle[] => {
   const funde: Fundstelle[] = [];
   for (const datei of dateienUnter(QUELLE)) {
-    const relPfad = relative(WURZEL, datei);
+    const relPfad = relative(WURZEL, datei).replace(/\\/g, "/");
     if (ERLAUBT.has(relPfad)) continue;
     const roh = readFileSync(datei, "utf8");
     const inhalt = ohneKommentare(roh);

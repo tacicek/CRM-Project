@@ -1,6 +1,6 @@
 import { Helmet } from "react-helmet-async";
 import { useState, useEffect, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { KundeLink } from "@/components/firma/KundeLink";
 import { useAuth } from "@/hooks/useAuth";
@@ -31,6 +31,7 @@ import {
   CalendarPlus,
   Pencil,
 } from "lucide-react";
+import { CreateVirtualBesichtigungDialog } from "@/components/firma/CreateVirtualBesichtigungDialog";
 import AnfrageEditDialog from "@/components/firma/AnfrageEditDialog";
 import { getServiceLabel } from "@/i18n/domain";
 import { DEFAULT_LOCALE, LOCALE_NAMES, toLocale } from "@/i18n/locale";
@@ -56,6 +57,8 @@ interface Lead {
    * when one is created. Correctable in AnfrageEditDialog. NOT the dashboard language.
    */
   language: string;
+  from_street: string | null;
+  from_house_number: string | null;
   from_plz: string | null;
   from_city: string | null;
   from_rooms: number | null;
@@ -86,7 +89,7 @@ interface Lead {
  * Spaltennamen beim Uebersetzen prueft.
  */
 // prettier-ignore
-const LEAD_LIST_SPALTEN = "id, customer_id, sales_stage, next_action_at, customer_first_name, customer_last_name, customer_email, customer_phone, service_type, language, from_plz, from_city, from_rooms, from_living_space_m2, to_plz, to_city, preferred_date, description, status, created_at, detailed_form_data";
+const LEAD_LIST_SPALTEN = "id, customer_id, sales_stage, next_action_at, customer_first_name, customer_last_name, customer_email, customer_phone, service_type, language, from_street, from_house_number, from_plz, from_city, from_rooms, from_living_space_m2, to_plz, to_city, preferred_date, description, status, created_at, detailed_form_data";
 
 // Folk-style service groups — emoji + flat coral/mint/violet/lemon/sky/rose accent.
 // The visible label is no longer stored here: it comes from getServiceLabel(key, locale)
@@ -165,6 +168,9 @@ const getInitials = (lead: Lead): string => {
 };
 
 const FirmaAnfragen = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedLead = searchParams.get("lead");
+  const [inspectionLead, setInspectionLead] = useState<Lead | null>(null);
   const navigate = useNavigate();
   const { user } = useAuth();
   const { companyId } = useCachedCompany("id");
@@ -194,7 +200,7 @@ const FirmaAnfragen = () => {
       // IDs der Leads, brauchten aber nur die Firma — `offers` traegt
       // `company_id`, und die Leads sind ohnehin die derselben Firma. Der
       // zweite Umlauf begann dadurch erst, wenn der erste fertig war.
-      const [{ data, error }, { data: offers }] = await Promise.all([
+      const [{ data, error }, { data: offers, error: offersError }] = await Promise.all([
         supabase
           .from("leads")
           .select(LEAD_LIST_SPALTEN)
@@ -208,8 +214,8 @@ const FirmaAnfragen = () => {
       ]);
 
       if (error) throw error;
-      const rows = (data as Lead[]) || [];
-      setLeads(rows);
+      if (offersError) throw offersError;
+      setLeads(data as Lead[]);
 
       // Absteigend sortiert, erster Treffer je Lead gewinnt — das ist die
       // juengste Offerte. Unveraendert gegenueber vorher.
@@ -235,6 +241,35 @@ const FirmaAnfragen = () => {
   useEffect(() => {
     fetchLeads();
   }, [fetchLeads]);
+
+  // A dashboard / task link can point outside the first page of the list.
+  useEffect(() => {
+    if (!requestedLead || !companyId) return;
+    let cancelled = false;
+    const openRequestedLead = async () => {
+      const { data, error } = await supabase
+        .from("leads")
+        .select(LEAD_LIST_SPALTEN)
+        .eq("company_id", companyId)
+        .eq("id", requestedLead)
+        .maybeSingle();
+      if (cancelled) return;
+      if (error || !data) {
+        toast({
+          title: t("common.error"),
+          description: t(error ? "lead.toast.loadFailed" : "lead.noResults"),
+          variant: "destructive",
+        });
+      } else {
+        setSelectedLead(data as Lead);
+      }
+      const next = new URLSearchParams(searchParams);
+      next.delete("lead");
+      setSearchParams(next, { replace: true });
+    };
+    void openRequestedLead();
+    return () => { cancelled = true; };
+  }, [requestedLead, companyId, searchParams, setSearchParams, t, toast]);
 
   const handleDelete = async (leadId: string) => {
     if (!confirm(t("lead.toast.deleteConfirm"))) return;
@@ -464,7 +499,7 @@ const FirmaAnfragen = () => {
                           {toLocale(lead.language) !== DEFAULT_LOCALE && (
                             <span
                               className="inline-flex items-center gap-1 rounded-md border border-folk-line bg-folk-bg-warm px-2 py-0.5 text-[13px] font-medium text-folk-ink2"
-                              title="Sprache des Kunden — Offerte, PDF und E-Mails gehen in dieser Sprache raus."
+                              title={t("lead.card.languageHint")}
                             >
                               {LOCALE_NAMES[toLocale(lead.language)]}
                             </span>
@@ -478,13 +513,13 @@ const FirmaAnfragen = () => {
                           {isNew && (
                             <span className="inline-flex items-center gap-1 rounded-md bg-folk-coral-bg px-2 py-0.5 text-[13px] font-semibold text-folk-coral">
                               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-folk-coral" />
-                              Neu
+                              {t("lead.card.new")}
                             </span>
                           )}
                           {offer && (
                             <span className="inline-flex items-center gap-1 rounded-md bg-folk-mint-bg px-2 py-0.5 text-[13px] font-semibold text-folk-mint">
                               <CheckCircle2 className="h-3 w-3" />
-                              {offer.offer_number ? `Offerte Nr. ${offer.offer_number}` : "Offerte erstellt"}
+                              {offer.offer_number ? t("lead.card.offerNumber", { number: offer.offer_number }) : t("lead.card.offerCreated")}
                             </span>
                           )}
                         </div>
@@ -533,7 +568,7 @@ const FirmaAnfragen = () => {
                         {lead.customer_email && (
                           <a
                             href={`mailto:${lead.customer_email}`}
-                            className="flex items-center gap-1.5 hover:text-folk-coral"
+                            className="flex min-w-0 items-center gap-1.5 [overflow-wrap:anywhere] hover:text-folk-coral"
                           >
                             <Mail className="h-3 w-3 text-folk-ink4" />
                             {lead.customer_email}
@@ -552,7 +587,7 @@ const FirmaAnfragen = () => {
                             className="h-8 gap-1.5 rounded-lg bg-folk-ink px-3 text-[14px] font-semibold text-folk-bg hover:bg-folk-ink2"
                           >
                             <FileText className="h-3.5 w-3.5" />
-                            Offerte ansehen
+                            {t("lead.action.viewOffer")}
                           </Button>
                           <Button
                             variant="outline"
@@ -561,7 +596,7 @@ const FirmaAnfragen = () => {
                             className="h-8 gap-1.5 rounded-lg border-folk-line bg-folk-card px-3 text-[14px] text-folk-ink2 hover:bg-folk-bg-warm"
                           >
                             <Plus className="h-3.5 w-3.5" />
-                            Neue Offerte
+                            {t("lead.action.newOffer")}
                           </Button>
                         </>
                       ) : (
@@ -571,18 +606,18 @@ const FirmaAnfragen = () => {
                           className="h-8 gap-1.5 rounded-lg bg-folk-ink px-3 text-[14px] font-semibold text-folk-bg hover:bg-folk-ink2"
                         >
                           <FileText className="h-3.5 w-3.5" />
-                          Offerte erstellen
+                          {t("lead.action.createOffer")}
                         </Button>
                       )}
                       <KundeLink customerId={lead.customer_id} className="self-center px-1" />
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => navigate(`/firma/besichtigungen?lead_id=${lead.id}`)}
+                        onClick={() => setInspectionLead(lead)}
                         className="h-8 gap-1.5 rounded-lg border-folk-line bg-folk-card px-3 text-[14px] text-folk-ink2 hover:bg-folk-bg-warm"
                       >
                         <Eye className="h-3.5 w-3.5" />
-                        Besichtigung
+                        {t("lead.action.besichtigung")}
                       </Button>
                       <Button
                         variant="outline"
@@ -600,10 +635,10 @@ const FirmaAnfragen = () => {
                           )
                         }
                         className="h-8 gap-1.5 rounded-lg border-folk-line bg-folk-card px-3 text-[14px] text-folk-ink2 hover:bg-folk-bg-warm"
-                        title="Termin im Kalender planen"
+                        title={t("lead.action.planAppointmentHint")}
                       >
                         <CalendarPlus className="h-3.5 w-3.5" />
-                        Termin planen
+                        {t("lead.action.planAppointment")}
                       </Button>
                       <Button
                         variant="ghost"
@@ -611,17 +646,17 @@ const FirmaAnfragen = () => {
                         onClick={() => setSelectedLead(lead)}
                         className="h-8 gap-1.5 rounded-lg px-3 text-[14px] text-folk-ink2 hover:bg-folk-bg-warm"
                       >
-                        Details
+                        {t("common.details")}
                       </Button>
                       <Button
                         variant="ghost"
                         size="sm"
                         onClick={() => setEditLead(lead)}
                         className="h-8 gap-1.5 rounded-lg px-3 text-[14px] text-folk-ink2 hover:bg-folk-bg-warm"
-                        title="Anfrage bearbeiten"
+                        title={t("lead.action.editHint")}
                       >
                         <Pencil className="h-3.5 w-3.5" />
-                        Bearbeiten
+                        {t("common.edit")}
                       </Button>
                       <Button
                         variant="ghost"
@@ -629,7 +664,7 @@ const FirmaAnfragen = () => {
                         className="ml-auto h-8 rounded-lg px-2 text-folk-ink3 hover:bg-folk-coral-bg hover:text-folk-coral"
                         onClick={() => handleDelete(lead.id)}
                         disabled={isDeleting === lead.id}
-                        title="Löschen"
+                        title={t("common.delete")}
                       >
                         {isDeleting === lead.id ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -674,7 +709,7 @@ const FirmaAnfragen = () => {
               {/* Contact */}
               {(selectedLead.customer_email || selectedLead.customer_phone) && (
                 <div>
-                  <p className="mb-2 text-[13px] font-semibold uppercase tracking-wider text-folk-ink3">Kontakt</p>
+                  <p className="mb-2 text-[13px] font-semibold uppercase tracking-wider text-folk-ink3">{t("lead.detail.contact")}</p>
                   <div className="space-y-1 text-folk-ink2">
                     {selectedLead.customer_email && (
                       <p className="flex items-center gap-2">
@@ -700,18 +735,18 @@ const FirmaAnfragen = () => {
                 <>
                   <Separator className="bg-folk-line-soft" />
                   <div>
-                    <p className="mb-2 text-[13px] font-semibold uppercase tracking-wider text-folk-ink3">Adresse</p>
+                    <p className="mb-2 text-[13px] font-semibold uppercase tracking-wider text-folk-ink3">{t("lead.detail.address")}</p>
                     <div className="space-y-1 text-folk-ink2">
                       {selectedLead.from_city && (
                         <p className="flex items-center gap-2">
                           <MapPin className="h-3.5 w-3.5 shrink-0 text-folk-ink4" />
-                          <span>Von: <span className="font-mono">{selectedLead.from_plz}</span> {selectedLead.from_city}</span>
+                          <span>{t("lead.detail.from")}: <span className="font-mono">{selectedLead.from_plz}</span> {selectedLead.from_city}</span>
                         </p>
                       )}
                       {selectedLead.to_city && (
                         <p className="flex items-center gap-2">
                           <MapPin className="h-3.5 w-3.5 shrink-0 text-folk-ink4" />
-                          <span>Nach: <span className="font-mono">{selectedLead.to_plz}</span> {selectedLead.to_city}</span>
+                          <span>{t("lead.detail.to")}: <span className="font-mono">{selectedLead.to_plz}</span> {selectedLead.to_city}</span>
                         </p>
                       )}
                     </div>
@@ -724,19 +759,19 @@ const FirmaAnfragen = () => {
               <div className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-1.5">
                 {selectedLead.preferred_date && (
                   <>
-                    <span className="text-folk-ink3">📅 Termin</span>
+                    <span className="text-folk-ink3">📅 {t("lead.detail.appointment")}</span>
                     <span className="font-mono text-folk-ink">{formatDate(selectedLead.preferred_date, dateLocale)}</span>
                   </>
                 )}
                 {selectedLead.from_rooms !== null && (
                   <>
-                    <span className="text-folk-ink3">🏠 Zimmer</span>
+                    <span className="text-folk-ink3">🏠 {t("lead.detail.rooms")}</span>
                     <span className="font-mono text-folk-ink">{selectedLead.from_rooms}</span>
                   </>
                 )}
                 {selectedLead.from_living_space_m2 !== null && (
                   <>
-                    <span className="text-folk-ink3">📐 Fläche</span>
+                    <span className="text-folk-ink3">📐 {t("lead.detail.area")}</span>
                     <span className="font-mono text-folk-ink">{selectedLead.from_living_space_m2} m²</span>
                   </>
                 )}
@@ -746,7 +781,7 @@ const FirmaAnfragen = () => {
                 <>
                   <Separator className="bg-folk-line-soft" />
                   <div>
-                    <p className="mb-1.5 text-[13px] font-semibold uppercase tracking-wider text-folk-ink3">📝 Beschreibung</p>
+                    <p className="mb-1.5 text-[13px] font-semibold uppercase tracking-wider text-folk-ink3">📝 {t("lead.detail.description")}</p>
                     <p className="whitespace-pre-wrap rounded-md bg-folk-bg-warm px-3 py-2 text-folk-ink2">
                       {selectedLead.description}
                     </p>
@@ -754,13 +789,17 @@ const FirmaAnfragen = () => {
                 </>
               )}
 
-              <div className="flex gap-2 pt-2">
+              <div className="flex flex-wrap gap-2 pt-2">
                 <Button
                   className="h-9 flex-1 gap-1.5 rounded-lg bg-folk-ink text-[15px] font-semibold text-folk-bg hover:bg-folk-ink2"
-                  onClick={() => handleCreateOffer(selectedLead)}
+                  onClick={() => {
+                    const offer = leadOffers[selectedLead.id];
+                    if (offer) navigate(`/firma/offerten/${offer.id}`);
+                    else handleCreateOffer(selectedLead);
+                  }}
                 >
                   <FileText className="h-4 w-4" />
-                  Offerte erstellen
+                  {t(leadOffers[selectedLead.id] ? "lead.action.viewOffer" : "lead.action.createOffer")}
                 </Button>
                 <Button
                   variant="outline"
@@ -769,17 +808,17 @@ const FirmaAnfragen = () => {
                     setSelectedLead(null);
                   }}
                   className="h-9 gap-1.5 rounded-lg border-folk-line bg-folk-card px-3 text-folk-ink2 hover:bg-folk-bg-warm"
-                  title="Bearbeiten"
+                  title={t("common.edit")}
                 >
                   <Pencil className="h-4 w-4" />
-                  Bearbeiten
+                  {t("common.edit")}
                 </Button>
                 <Button
                   variant="outline"
                   onClick={() => handleDelete(selectedLead.id)}
                   disabled={isDeleting === selectedLead.id}
                   className="h-9 rounded-lg border-folk-line bg-folk-card px-3 text-folk-coral hover:bg-folk-coral-bg"
-                  title="Löschen"
+                  title={t("common.delete")}
                 >
                   {isDeleting === selectedLead.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
                 </Button>
@@ -787,6 +826,22 @@ const FirmaAnfragen = () => {
             </div>
           </DialogContent>
         </Dialog>
+      )}
+
+      {inspectionLead && companyId && (
+        <CreateVirtualBesichtigungDialog
+          open
+          onOpenChange={(open) => { if (!open) setInspectionLead(null); }}
+          companyId={companyId}
+          leadId={inspectionLead.id}
+          customerLanguage={inspectionLead.language ? toLocale(inspectionLead.language) : undefined}
+          customerName={getCustomerName(inspectionLead, "")}
+          customerEmail={inspectionLead.customer_email ?? undefined}
+          customerPhone={inspectionLead.customer_phone ?? undefined}
+          fromAddress={[inspectionLead.from_street, inspectionLead.from_house_number].filter(Boolean).join(" ")}
+          fromPlz={inspectionLead.from_plz ?? undefined}
+          fromCity={inspectionLead.from_city ?? undefined}
+        />
       )}
 
       {/* Edit Dialog */}

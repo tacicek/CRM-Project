@@ -119,9 +119,9 @@ export const geaenderteMigrationen = (): GeaenderteDatei[] => {
 };
 
 /** Geänderte Dateien, für die kein Korrektureintrag existiert. */
-export const ohneKorrektureintrag = (): GeaenderteDatei[] => {
+export const ohneKorrektureintrag = (dateien = geaenderteMigrationen()): GeaenderteDatei[] => {
   const erfasst = new Set(leseKorrekturen().map((k) => k.artifact_path).filter(Boolean));
-  return geaenderteMigrationen().filter((g) => !erfasst.has(g.pfad));
+  return dateien.filter((g) => !erfasst.has(g.pfad));
 };
 
 /** Alle Digest-Felder eines Eintrags, mit dem Commit, gegen den sie gelten sollen. */

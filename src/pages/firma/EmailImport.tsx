@@ -465,7 +465,7 @@ const FirmaEmailImport = () => {
         {!selected && (
           <>
             <Tabs value={status} onValueChange={(value) => setStatus(value as ProcessingStatus)}>
-              <TabsList>
+              <TabsList className="flex h-auto flex-wrap justify-start gap-1 sm:inline-flex">
                 {TABS.map((tab) => {
                   const unread = unreadPerStatus[tab.status] ?? 0;
                   return (
@@ -511,8 +511,8 @@ const FirmaEmailImport = () => {
                           "border-folk-line border-l-4 border-l-folk-coral bg-folk-card hover:border-folk-ink4/30"
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="min-w-0">
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+                      <div className="min-w-0 max-w-full">
                         <div
                           className={`truncate text-folk-ink ${
                             row.opened_at ? "font-medium" : "font-semibold"

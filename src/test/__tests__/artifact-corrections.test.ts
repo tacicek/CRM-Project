@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import {
   digestBefunde,
   geaenderteMigrationen,
@@ -9,9 +9,15 @@ import {
 } from "../artifact-corrections";
 
 describe("Artefakt-Korrekturen", () => {
+  // Beide Prüfungen arbeiten auf demselben Stand der Git-Historie.
+  let dateien: ReturnType<typeof geaenderteMigrationen>;
+  beforeAll(() => {
+    dateien = geaenderteMigrationen();
+  });
+
   it("jede geänderte Migrationsdatei hat einen Korrektureintrag", () => {
     expect(
-      ohneKorrektureintrag()
+      ohneKorrektureintrag(dateien)
         .map((g) => `${g.pfad}\n    ${g.sha256Erste.slice(0, 16)} → ${g.sha256Aktuell.slice(0, 16)}`)
         .join("\n"),
     ).toBe("");
@@ -19,7 +25,7 @@ describe("Artefakt-Korrekturen", () => {
 
   it("das Tor misst überhaupt etwas", () => {
     // Wären es null geänderte Dateien, wäre der Test oben trivial grün.
-    expect(geaenderteMigrationen().length).toBeGreaterThan(0);
+    expect(dateien.length).toBeGreaterThan(0);
   });
 
   it("jeder Eintrag trägt eine Kennung und eine Einstufung", () => {

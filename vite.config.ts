@@ -32,7 +32,7 @@ export default defineConfig(({ command, mode }) => {
       : undefined);
 
   // In der PRODUKTION spricht der Browser nie direkt mit Supabase: nginx.conf
-  // leitet `^/(rest|auth|storage|functions|realtime)/` an Kong weiter, und
+  // leitet `^/(rest|auth/v1|storage|functions|realtime)/` an Kong weiter, und
   // VITE_SUPABASE_URL ist die eigene Domain. Der Dev-Server hatte diese
   // Weiterleitung nicht — dort ging der Browser direkt an den Kong-Host.
   //
@@ -50,7 +50,7 @@ export default defineConfig(({ command, mode }) => {
   // des Ziels. Sie ist KEIN Beleg dafuer, dass man auf einer Testdatenbank
   // arbeitet — dafuer gibt es src/test/env-guard.ts, der zusaetzlich
   // CRM_TEST_ENV und den DB-Host verlangt.
-  const supabaseProxyPfade = "^/(rest|auth|storage|functions|realtime)/";
+  const supabaseProxyPfade = "^/(rest|auth/v1|storage|functions|realtime)/";
   const istDevServer = command === "serve" && Boolean(resolvedSupabaseUrl);
 
   const resolvedSupabaseKey =
