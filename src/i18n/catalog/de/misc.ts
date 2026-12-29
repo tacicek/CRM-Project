@@ -506,7 +506,7 @@ export const misc = {
   "reminders.team.description":
     "E-Mails an zugewiesene Teammitglieder vor Terminen",
   "reminders.customer.title": "Kunden-Erinnerungen",
-  "reminders.customer.description": "E-Mails an Kunden vor ihren Terminen",
+  "reminders.customer.description": "Eine E-Mail pro Adresse am Vortag ab 09:00 Uhr (Zürich). Alle Besichtigungen und Einsätze des Folgetags stehen in dieser E-Mail. Keine zusätzlichen SMS.",
   "reminders.sendAt": "Erinnerung senden:",
   "reminders.hoursBefore": "{count} Stunden vorher",
   "reminders.hoursBefore#one": "{count} Stunde vorher",
@@ -532,10 +532,8 @@ export const misc = {
   "reminders.pending.dispatch": "Versand: {date} {time}",
 
   "reminders.info.title": "Wie funktionieren die Erinnerungen?",
-  "reminders.info.item1":
-    "Erinnerungen werden automatisch vor jedem Termin versendet",
-  "reminders.info.item2":
-    "Nur Termine mit zugewiesenen Teammitgliedern erhalten Erinnerungen",
+  "reminders.info.item1": "Kunden erhalten höchstens eine Erinnerung pro Tag.",
+  "reminders.info.item2": "Teamerinnerungen gehen an zugewiesene Mitarbeitende.",
   "reminders.info.item3":
     "Die E-Mail enthält alle wichtigen Details: Adresse, Kundenname, Telefon",
   "reminders.info.item4":

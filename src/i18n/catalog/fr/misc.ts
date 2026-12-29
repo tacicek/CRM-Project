@@ -487,8 +487,7 @@ export const misc: Record<keyof typeof de, string> = {
   "reminders.team.description":
     "E-mails adressés aux collaborateurs concernés avant les rendez-vous",
   "reminders.customer.title": "Rappels aux clients",
-  "reminders.customer.description":
-    "E-mails adressés aux clients avant leurs rendez-vous",
+  "reminders.customer.description": "Un e-mail par adresse la veille à partir de 9 h (Zurich), avec toutes les visites et interventions du lendemain. Aucun SMS supplémentaire.",
   "reminders.sendAt": "Envoyer le rappel :",
   "reminders.hoursBefore": "{count} heures à l'avance",
   "reminders.hoursBefore#one": "{count} heure à l'avance",
@@ -514,10 +513,8 @@ export const misc: Record<keyof typeof de, string> = {
   "reminders.pending.dispatch": "Envoi : {date} {time}",
 
   "reminders.info.title": "Comment fonctionnent les rappels ?",
-  "reminders.info.item1":
-    "Les rappels sont envoyés automatiquement avant chaque rendez-vous",
-  "reminders.info.item2":
-    "Seuls les rendez-vous avec des collaborateurs assignés donnent lieu à des rappels",
+  "reminders.info.item1": "Les clients reçoivent au maximum un rappel par jour.",
+  "reminders.info.item2": "Les rappels internes sont envoyés aux membres affectés.",
   "reminders.info.item3":
     "L'e-mail contient tous les détails essentiels : adresse, nom du client, téléphone",
   "reminders.info.item4":

@@ -476,7 +476,7 @@ export const misc: Record<keyof typeof de, string> = {
   "reminders.team.description":
     "E-mails to the assigned team members before appointments",
   "reminders.customer.title": "Customer reminders",
-  "reminders.customer.description": "E-mails to customers before their appointments",
+  "reminders.customer.description": "One email per address from 09:00 Zurich time on the previous day, covering all visits and services for tomorrow. No additional text messages.",
   "reminders.sendAt": "Send the reminder:",
   "reminders.hoursBefore": "{count} hours in advance",
   "reminders.hoursBefore#one": "{count} hour in advance",
@@ -501,10 +501,8 @@ export const misc: Record<keyof typeof de, string> = {
   "reminders.pending.dispatch": "Dispatch: {date} {time}",
 
   "reminders.info.title": "How do the reminders work?",
-  "reminders.info.item1":
-    "Reminders are sent automatically before every appointment",
-  "reminders.info.item2":
-    "Only appointments with assigned team members trigger reminders",
+  "reminders.info.item1": "Customers receive at most one reminder per day.",
+  "reminders.info.item2": "Team reminders go to assigned team members.",
   "reminders.info.item3":
     "The e-mail contains all the key details: address, customer name, phone number",
   "reminders.info.item4":

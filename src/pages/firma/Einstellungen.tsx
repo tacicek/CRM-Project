@@ -1228,23 +1228,6 @@ const FirmaEinstellungen = () => {
                         </div>
                       </div>
 
-                      <Separator />
-
-                      <div className="flex items-center justify-between p-4 rounded-lg border">
-                        <div>
-                          <p className="font-medium">{t("settings.sms.remindersEnable")}</p>
-                          <p className="text-sm text-muted-foreground">
-                            {t("settings.sms.remindersHint")}
-                          </p>
-                        </div>
-                        <Switch
-                          checked={company.sms_reminders_enabled || false}
-                          onCheckedChange={(checked) =>
-                            setCompany({ ...company, sms_reminders_enabled: checked })
-                          }
-                        />
-                      </div>
-
                       {secretStatus.twilio_account_sid?.configured && secretStatus.twilio_auth_token?.configured && company.twilio_phone_number && (
                         <div className="flex items-center gap-2 p-3 bg-green-500/10 border border-green-500/20 rounded-lg text-green-600">
                           <CheckCircle className="w-5 h-5" />

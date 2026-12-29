@@ -54,9 +54,8 @@ interface ReminderSettingsProps {
   companyId: string;
 }
 
-/** Lead times offered in the two selects — the label comes from `reminders.hoursBefore`. */
+/** Only team reminders have a selectable lead time. */
 const TEAM_REMINDER_HOURS = [6, 12, 24, 48] as const;
-const CUSTOMER_REMINDER_HOURS = [12, 24, 48, 72] as const;
 
 export function ReminderSettings({ companyId }: ReminderSettingsProps) {
   const t = useT();
@@ -132,6 +131,7 @@ export function ReminderSettings({ companyId }: ReminderSettingsProps) {
         .from("company_reminder_settings")
         .upsert({
           ...settings,
+          customer_reminder_hours: 24,
           company_id: companyId,
           updated_at: new Date().toISOString(),
         }, {
@@ -266,31 +266,6 @@ export function ReminderSettings({ companyId }: ReminderSettingsProps) {
               />
             </div>
 
-            {settings.customer_reminders_enabled && (
-              <div className="ml-11 space-y-4 p-4 bg-muted/30 rounded-lg">
-                <div className="flex items-center gap-4">
-                  <Clock className="w-4 h-4 text-muted-foreground" />
-                  <Label className="min-w-[160px]">{t("reminders.sendAt")}</Label>
-                  <Select
-                    value={String(settings.customer_reminder_hours)}
-                    onValueChange={(value) =>
-                      setSettings({ ...settings, customer_reminder_hours: parseInt(value) })
-                    }
-                  >
-                    <SelectTrigger className="w-[180px]">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {CUSTOMER_REMINDER_HOURS.map((hours) => (
-                        <SelectItem key={hours} value={String(hours)}>
-                          {t("reminders.hoursBefore", { count: hours })}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-            )}
           </div>
 
           <Separator />
