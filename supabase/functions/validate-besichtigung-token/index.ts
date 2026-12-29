@@ -62,20 +62,33 @@ serve(async (req) => {
     // die RPC lead_id/offer_id an den Client weiter, also wird sie hier serverseitig
     // aufgelöst: Offerte (eingefroren) vor Lead vor Firmen-Default.
     const resolveSessionLanguage = async (): Promise<string> => {
-      if (session.offer_id) {
-        const { data: offer } = await supabase
+      // The public token RPC omits internal references. Resolve them server-side
+      // only after validating the session and its expiry.
+      const { data: links, error: linkError } = await supabase
+        .from("virtual_besichtigung_sessions")
+        .select("lead_id, offer_id")
+        .eq("company_id", session.company_id)
+        .eq("id", session.id)
+        .single();
+      if (linkError) throw linkError;
+      if (links.offer_id) {
+        const { data: offer, error } = await supabase
           .from("offers")
           .select("language")
-          .eq("id", session.offer_id)
+          .eq("company_id", session.company_id)
+          .eq("id", links.offer_id)
           .maybeSingle();
+        if (error) throw error;
         if (offer?.language) return offer.language;
       }
-      if (session.lead_id) {
-        const { data: lead } = await supabase
+      if (links.lead_id) {
+        const { data: lead, error } = await supabase
           .from("leads")
           .select("language")
-          .eq("id", session.lead_id)
+          .eq("company_id", session.company_id)
+          .eq("id", links.lead_id)
           .maybeSingle();
+        if (error) throw error;
         if (lead?.language) return lead.language;
       }
       return company?.default_language ?? "de";
@@ -124,7 +137,7 @@ serve(async (req) => {
   } catch (error) {
     console.error("Error validating token:", error);
     return new Response(
-      JSON.stringify({ error: "Internal server error", details: error.message }),
+      JSON.stringify({ error: "Internal server error" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }
